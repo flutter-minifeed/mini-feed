@@ -135,7 +135,12 @@ class _DetailScreenState extends State<DetailScreen> {
       }
       rethrow;
     }
-    if (read == null) return null;
+    if (read == null) {
+      if (isLatest() && widget.onRemoved != null && ModalRoute.of(context)?.isCurrent == true) {
+        unawaited(_noticeAndLeave());
+      }
+      return null;
+    }
     final post = read.post;
     // 출처는 글을 읽은 시점 기준이다. 댓글을 서버에서 읽었어도 글이 캐시에서 왔으면 캐시 값이다.
     if (ticket != null) {
