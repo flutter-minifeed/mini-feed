@@ -38,10 +38,16 @@ openFirestoreEmulatorClient(String name, {bool persistent = false}) async {
     ),
   );
   final auth = FirebaseAuth.instanceFor(app: app);
-  await auth.useAuthEmulator(_host, 9099);
+  await auth.useAuthEmulator(
+    _host,
+    const int.fromEnvironment('AUTH_EMULATOR_PORT', defaultValue: 9099),
+  );
   final firestore = FirebaseFirestore.instanceFor(app: app);
   if (persistent) firestore.settings = const Settings(persistenceEnabled: true);
-  firestore.useFirestoreEmulator(_host, 8080);
+  firestore.useFirestoreEmulator(
+    _host,
+    const int.fromEnvironment('FIRESTORE_EMULATOR_PORT', defaultValue: 8080),
+  );
   return (auth: auth, firestore: firestore);
 }
 
