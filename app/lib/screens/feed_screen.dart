@@ -9,6 +9,7 @@ import '../viewmodels/like_scope.dart';
 import '../viewmodels/like_view_model.dart';
 import '../viewmodels/write_view_model.dart';
 import '../widgets/offline_banner.dart';
+import '../widgets/post_actions.dart';
 import '../widgets/post_card.dart';
 import 'detail_screen.dart';
 import 'write_screen.dart';
@@ -25,6 +26,7 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> {
   final _scrollController = ScrollController();
   PostRepository? _repository;
+  final _removedIds = <String>{};
   List<Post> _posts = const [];
   // 게시 결과로 먼저 표시했지만 아직 페이지 조회로 확인하지 않은 글.
   final _unpagedPostIds = <String>{};
@@ -44,6 +46,7 @@ class _FeedScreenState extends State<FeedScreen> {
   // 캐시는 일부 글만 남아 있을 수 있어서, 서버 페이지가 오면 이어 붙이지 않고 바꾼다.
   bool _listFromCache = false;
   Timer? _offlineRetry;
+  bool _menuOpen = false;
   int _requestId = 0;
   // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
@@ -67,6 +70,7 @@ class _FeedScreenState extends State<FeedScreen> {
     final repository = RepositoryScope.of(context).postRepository;
     if (repository != _repository) {
       _repository = repository;
+      _removedIds.clear();
       _posts = const [];
       _unpagedPostIds.clear();
       _nextCursor = null;
@@ -401,13 +405,41 @@ class _FeedScreenState extends State<FeedScreen> {
   void _openDetail(Post post, {bool focusComment = false}) {
     // 피드의 재연결 안내가 상세로 넘어가 상세 오프라인 안내와 겹치지 않게 닫는다(#15).
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final repository = _repository!;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: RouteSettings(name: '/posts/${post.id}'),
-        builder: (_) =>
-            DetailScreen(postId: post.id, focusComment: focusComment),
+        builder: (_) => DetailScreen(
+          postId: post.id,
+          focusComment: focusComment,
+          onRemoved: () => _removePost(repository, post.id),
+        ),
       ),
     );
+  }
+
+  void _removePost(PostRepository repository, String id) {
+    if (!mounted || _repository != repository) return;
+    setState(() {
+      _removedIds.add(id);
+      _posts = _posts.where((post) => post.id != id).toList();
+    });
+  }
+
+  Future<void> _openMenu(Post post) async {
+    if (_menuOpen) return;
+    _menuOpen = true;
+    final repository = _repository!;
+    try {
+      final removed = await handlePostMenu(
+        context,
+        own: post.author.id == repository.currentUser.id,
+        deletePost: () => repository.deletePost(post.id),
+      );
+      if (removed) _removePost(repository, post.id);
+    } finally {
+      _menuOpen = false;
+    }
   }
 
   @override
@@ -556,6 +588,7 @@ class _FeedScreenState extends State<FeedScreen> {
           post: likes?.shown(post) ?? post,
           now: now,
           highlighted: postIndex < _highlightedPostCount,
+          onMore: () => _openMenu(post),
           onOpen: () => _openDetail(post),
           onComments: () => _openDetail(post, focusComment: true),
           onLike: likes == null ? null : () => likes.toggle(post),

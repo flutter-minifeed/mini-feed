@@ -14,6 +14,7 @@ class PostCard extends StatelessWidget {
     required this.post,
     required this.now,
     this.onOpen,
+    required this.onMore,
     required this.onComments,
     this.onLike,
     this.highlighted = false,
@@ -25,6 +26,7 @@ class PostCard extends StatelessWidget {
 
   /// 본문을 눌렀을 때 할 일. null이면 본문을 눌러도 반응하지 않는다.
   final VoidCallback? onOpen;
+  final VoidCallback onMore;
   final VoidCallback onComments;
 
   /// 하트를 눌렀을 때 할 일. null이면 하트를 누를 수 없다.
@@ -55,14 +57,11 @@ class PostCard extends StatelessWidget {
                     subtitle: relativeTime(post.createdAt, now: now),
                   ),
                 ),
-                SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Icon(
-                    Icons.more_horiz,
-                    color: colors.onSurfaceVariant,
-                    semanticLabel: '더보기',
-                  ),
+                IconButton(
+                  tooltip: '더보기',
+                  onPressed: onMore,
+                  icon: const Icon(Icons.more_horiz),
+                  color: colors.onSurfaceVariant,
                 ),
               ],
             ),
