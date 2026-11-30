@@ -1,0 +1,162 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:minifeed/models/author.dart';
+import 'package:minifeed/models/post.dart';
+import 'package:minifeed/repository/like/like_repository.dart';
+import 'package:minifeed/viewmodels/like_view_model.dart';
+
+// 보낸 요청을 기록하고, 테스트가 응답 시점과 결과를 정한다.
+class _FakeLikeRepository implements LikeRepository {
+  final sent = <bool>[];
+  final replies = <Completer<LikeState?>>[];
+
+  @override
+  Future<LikeState?> setLike(String postId, {required bool liked}) {
+    sent.add(liked);
+    final reply = Completer<LikeState?>();
+    replies.add(reply);
+    return reply.future;
+  }
+}
+
+// 응답을 받은 뒤 이어지는 처리와 알림이 끝나기를 기다린다.
+Future<void> _flush() => Future<void>.delayed(Duration.zero);
+
+Post _post({bool liked = false, int likeCount = 3}) => Post(
+  id: 'post-1',
+  author: const Author(id: 'writer', nickName: '밤산책 고양이', colorIndex: 4),
+  body: '좋아요 테스트 글',
+  createdAt: DateTime(2026, 11, 30),
+  likeCount: likeCount,
+  commentCount: 0,
+  likedByMe: liked,
+);
+
+void main() {
+  late _FakeLikeRepository repository;
+  late LikeViewModelImpl viewModel;
+  late List<LikeUpdate> updates;
+  late List<LikeFailure> failures;
+
+  setUp(() {
+    repository = _FakeLikeRepository();
+    viewModel = LikeViewModelImpl(repository: repository);
+    updates = [];
+    failures = [];
+    viewModel.updates.listen(updates.add);
+    viewModel.failures.listen(failures.add);
+  });
+
+  test('하트를 누르면 서버 응답 전에 상태와 개수가 먼저 바뀐다', () {
+    // given
+    final post = _post();
+
+    // when
+    viewModel.toggle(post);
+
+    // then
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+    expect(repository.sent, [true]);
+  });
+
+  test('보내는 중에 다시 누르면 응답이 올 때까지 무시한다', () {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+
+    // when
+    viewModel.toggle(post);
+
+    // then
+    expect(repository.sent, [true]);
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+  });
+
+  test('저장되면 서버가 확정한 값을 알리고 화면의 글 값을 따른다', () async {
+    // given: 그사이 다른 사용자가 한 명 더 눌렀다.
+    final post = _post();
+    viewModel.toggle(post);
+
+    // when
+    repository.replies.single.complete((liked: true, likeCount: 5));
+    await _flush();
+
+    // then: 화면이 확정 값으로 바꾼 글을 넘기면 그대로 보인다.
+    expect(updates, [(postId: 'post-1', state: (liked: true, likeCount: 5))]);
+    final updated = _post(liked: true, likeCount: 5);
+    expect(viewModel.stateOf(updated), (liked: true, likeCount: 5));
+  });
+
+  test('저장하지 못하면 누르기 전 상태와 개수로 돌아가고 알린다', () async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+
+    // when
+    repository.replies.single.completeError(StateError('권한 거부'));
+    await _flush();
+
+    // then
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
+    expect(failures, [LikeFailure.rejected]);
+    expect(updates, isEmpty);
+  });
+
+  test('보내는 사이 글이 삭제되면 누르기 전 상태로 돌아가고 삭제를 알린다', () async {
+    // given
+    final post = _post(liked: true, likeCount: 1);
+    viewModel.toggle(post);
+
+    // when
+    repository.replies.single.complete(null);
+    await _flush();
+
+    // then
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 1));
+    expect(failures, [LikeFailure.deleted]);
+  });
+
+  test('보내는 중인 좋아요가 끝나야 다시 읽기를 시작할 수 있다', () async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+    var idle = false;
+    unawaited(viewModel.whenIdle().then((_) => idle = true));
+    await _flush();
+    final idleWhileSending = idle;
+
+    // when
+    repository.replies.single.complete((liked: true, likeCount: 4));
+    await _flush();
+
+    // then
+    expect(idleWhileSending, isFalse);
+    expect(idle, isTrue);
+  });
+
+  test('하트와 개수가 어긋난 글에서 좋아요를 꺼도 개수는 0 아래로 보이지 않는다', () {
+    // given: 눌렀는데 0개로 읽힌 글
+    final post = _post(liked: true, likeCount: 0);
+
+    // when
+    viewModel.toggle(post);
+
+    // then
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 0));
+  });
+
+  test('보내는 중에 뷰모델을 해제해도 늦은 응답이 오류 없이 끝난다', () async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+
+    // when
+    viewModel.dispose();
+    repository.replies.single.complete((liked: true, likeCount: 4));
+    await _flush();
+
+    // then
+    expect(updates, isEmpty);
+  });
+}
