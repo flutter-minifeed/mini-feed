@@ -121,7 +121,13 @@ class FirestorePostRepository implements PostRepository {
         transaction,
       ) async {
         final snapshot = await transaction.get(ref);
-        if (snapshot.exists) return _toPost(snapshot, likedByMe: false);
+        if (snapshot.exists) {
+          // 앞선 요청이 이미 저장됐다면 그사이 좋아요를 눌렀을 수 있어 내 문서도 같이 읽는다.
+          final like = await transaction.get(
+            ref.collection('likes').doc(currentUser.id),
+          );
+          return _toPost(snapshot, likedByMe: like.exists);
+        }
 
         transaction.set(ref, {
           'authorId': currentUser.id,
