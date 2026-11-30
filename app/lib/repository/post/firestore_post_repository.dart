@@ -52,10 +52,9 @@ class FirestorePostRepository implements PostRepository {
         if (!_isServerUnreachable(error)) rethrow;
       }
     }
-    return PostPage(
-      await _withCachedLikes(snapshot.docs),
-      fromCache: snapshot.metadata.isFromCache,
-    );
+    // 목록을 서버에서 받았어도 좋아요를 캐시에서 읽었다면 캐시 결과로 알린다.
+    // 피드가 오프라인 안내와 재조회를 예약해, 연결이 돌아오면 서버 값으로 바뀐다.
+    return PostPage(await _withCachedLikes(snapshot.docs), fromCache: true);
   }
 
   @override
