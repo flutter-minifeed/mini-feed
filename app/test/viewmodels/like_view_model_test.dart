@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minifeed/models/author.dart';
 import 'package:minifeed/models/post.dart';
 import 'package:minifeed/repository/like/like_repository.dart';
+import 'package:minifeed/repository/offline_exception.dart';
 import 'package:minifeed/viewmodels/like_view_model.dart';
 
 // 보낸 요청을 기록하고, 테스트가 응답 시점과 결과를 정한다.
@@ -176,5 +177,77 @@ void main() {
 
     // then
     expect(updates, isEmpty);
+  });
+
+  test('연결이 없어 보내지 못하면 되돌리지 않고 누른 상태를 유지한다', () async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+
+    // when
+    repository.replies.single.completeError(const OfflineException());
+    await _flush();
+
+    // then
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+    expect(failures, isEmpty);
+    viewModel.dispose();
+  });
+
+  testWidgets('연결을 기다리는 동안 여러 번 누르면 10초 뒤 마지막 상태만 보낸다', (tester) async {
+    // given: 켠 요청이 연결이 없어 기다리는 중이다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(const OfflineException());
+    await tester.pump();
+
+    // when: 끄고 다시 켠 뒤 연결이 돌아온다.
+    viewModel.toggle(post);
+    viewModel.toggle(post);
+    final shownWhileWaiting = viewModel.stateOf(post);
+    await tester.pump(const Duration(seconds: 10));
+    repository.replies.last.complete((liked: true, likeCount: 4));
+    await tester.pump();
+
+    // then
+    expect(shownWhileWaiting, (liked: true, likeCount: 4));
+    expect(repository.sent, [true, true]);
+    expect(updates.single.state, (liked: true, likeCount: 4));
+  });
+
+  testWidgets('시간 초과 뒤 원래 상태로 돌아와도 10초 뒤 그 상태를 보낸다', (tester) async {
+    // given: 켠 요청이 서버에 저장됐는지 모르는 채 끝난다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(TimeoutException('응답 없음'));
+    await tester.pump();
+
+    // when: 다시 보내기 전에 하트를 끈다.
+    viewModel.toggle(post);
+    final shownWhileWaiting = viewModel.stateOf(post);
+    await tester.pump(const Duration(seconds: 10));
+    repository.replies.last.complete((liked: false, likeCount: 3));
+    await tester.pump();
+
+    // then: 서버에 남았을 수 있는 좋아요를 지우도록 끈 상태를 보낸다.
+    expect(shownWhileWaiting, (liked: false, likeCount: 3));
+    expect(repository.sent, [true, false]);
+  });
+
+  testWidgets('다시 보냈는데 서버가 거부하면 누르기 전 상태로 돌아가고 알린다', (tester) async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(const OfflineException());
+    await tester.pump();
+
+    // when
+    await tester.pump(const Duration(seconds: 10));
+    repository.replies.last.completeError(StateError('권한 거부'));
+    await tester.pump();
+
+    // then
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
+    expect(failures, [(post: post, reason: LikeFailure.rejected)]);
   });
 }
