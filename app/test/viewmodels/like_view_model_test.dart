@@ -223,8 +223,9 @@ void main() {
     repository.replies.single.complete((liked: true, likeCount: 4));
     await _flush();
 
-    // when: 그사이 다른 사용자 두 명이 더 눌렀다.
-    viewModel.refresh([_post(liked: true, likeCount: 6)]);
+    // when: 반영된 뒤 다시 읽어 보니 그사이 다른 사용자 두 명이 더 눌렀다.
+    final read = viewModel.startRead();
+    viewModel.refresh([_post(liked: true, likeCount: 6)], readStartedAt: read);
 
     // then
     expect(viewModel.stateOf(feedPost), (liked: true, likeCount: 6));
@@ -241,13 +242,31 @@ void main() {
     expect(viewModel.stateOf(post), (liked: false, likeCount: 0));
   });
 
+  test('누르기 전에 시작한 조회가 확정 뒤에 도착해도 확정한 좋아요를 덮지 않는다', () async {
+    // given: 피드가 글을 읽으러 간 사이 좋아요를 눌러 서버가 확정한다.
+    final post = _post();
+    final read = viewModel.startRead();
+    viewModel.toggle(post);
+    repository.replies.single.complete((liked: true, likeCount: 4));
+    await _flush();
+
+    // when: 누르기 전 값을 담은 조회 결과가 늦게 도착한다.
+    viewModel.refresh([_post()], readStartedAt: read);
+
+    // then
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+  });
+
   test('보낼 변경이 남은 글은 새로 읽은 값으로 덮지 않는다', () {
     // given
     final post = _post();
     viewModel.toggle(post);
 
     // when
-    viewModel.refresh([_post(likeCount: 5)]);
+    viewModel.refresh(
+      [_post(likeCount: 5)],
+      readStartedAt: viewModel.startRead(),
+    );
 
     // then
     expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
