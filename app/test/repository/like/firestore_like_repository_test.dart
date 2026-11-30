@@ -1,6 +1,8 @@
 // Firebase SDK의 sealed 타입은 테스트 대역에서만 사용한다.
 // ignore_for_file: subtype_of_sealed_class
 
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -49,6 +51,22 @@ void main() {
     await expectLater(
       repository.setLike('test-post', liked: true),
       throwsA(isA<OfflineException>()),
+    );
+  });
+
+  test('서버가 시한 안에 답하지 않으면 좋아요 저장을 시한 초과로 알린다', () async {
+    // given
+    when(() => firestore.runTransaction<LikeState?>(any())).thenAnswer(
+      (_) async => throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'deadline-exceeded',
+      ),
+    );
+
+    // when, then
+    await expectLater(
+      repository.setLike('test-post', liked: true),
+      throwsA(isA<TimeoutException>()),
     );
   });
 
