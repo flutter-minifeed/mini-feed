@@ -59,15 +59,21 @@ class FirestorePostRepository implements PostRepository {
 
   @override
   Future<Post?> getPostById(String id) async {
-    final ref = _posts.doc(id);
-    try {
-      return (await _readWithLikes([ref])).firstOrNull;
-    } on FirebaseException catch (error) {
-      if (!_isServerUnreachable(error)) rethrow;
-    }
-    final snapshot = await _cacheOrOffline(ref.get);
+    // 목록과 같이 글을 먼저 #15 순서(서버 → 캐시)로 읽어 오프라인 판단을 그대로 따른다.
+    // 트랜잭션은 SDK의 연결 끊김 상태를 일반 조회처럼 따르지 않아, 서버에서 읽혔을 때만 쓴다.
+    final snapshot = await _serverOrCache(_posts.doc(id).get);
     if (!snapshot.exists) return null;
-    return _toPost(snapshot, likedByMe: await _isLikedInCache(ref));
+    if (!snapshot.metadata.isFromCache) {
+      try {
+        return (await _readWithLikes([snapshot.reference])).firstOrNull;
+      } on FirebaseException catch (error) {
+        if (!_isServerUnreachable(error)) rethrow;
+      }
+    }
+    return _toPost(
+      snapshot,
+      likedByMe: await _isLikedInCache(snapshot.reference),
+    );
   }
 
   // likedByMe는 공용 게시글 필드가 아니라 내 좋아요 문서가 있는지로 정한다(#18).
