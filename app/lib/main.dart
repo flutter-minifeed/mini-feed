@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'repository/comment/firestore_comment_repository.dart';
+import 'repository/like/firestore_like_repository.dart';
 import 'repository/post/firestore_post_repository.dart';
 import 'repository/repository_scope.dart';
 import 'screens/feed_screen.dart';
 import 'screens/session_gate.dart';
 import 'service/auth/firebase_auth_service.dart';
 import 'theme/app_theme.dart';
+import 'viewmodels/like_scope.dart';
+import 'viewmodels/like_view_model.dart';
 import 'viewmodels/write_view_model.dart';
 
 //앱 실행
@@ -27,12 +30,22 @@ Future<void> main() async {
           firestore: firestore,
           currentUser: author,
         );
+        // 좋아요 뷰모델은 피드·상세가 함께 쓰므로 세션마다 하나만 만든다(#18).
+        final likeViewModel = LikeViewModelImpl(
+          repository: FirestoreLikeRepository(
+            firestore: firestore,
+            userId: author.id,
+          ),
+        );
         return RepositoryScope(
           postRepository: postRepository,
           commentRepository: FirestoreCommentRepository(firestore: firestore),
-          child: MyApp(
-            createWriteViewModel: () =>
-                WriteViewModelImpl(repository: postRepository),
+          child: LikeScope(
+            viewModel: likeViewModel,
+            child: MyApp(
+              createWriteViewModel: () =>
+                  WriteViewModelImpl(repository: postRepository),
+            ),
           ),
         );
       },
