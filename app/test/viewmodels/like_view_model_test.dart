@@ -134,6 +134,25 @@ void main() {
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
   });
 
+  testWidgets('시한을 넘긴 요청은 되돌리지 않고 10초 뒤 마지막 상태를 다시 보낸다', (tester) async {
+    // given: 서버에 저장됐는지 모르는 상태
+    final post = _post();
+    viewModel.toggle(post);
+
+    // when
+    repository.replies.single.completeError(TimeoutException('응답 없음'));
+    await tester.pump();
+    final whileWaiting = viewModel.stateOf(post);
+    await tester.pump(const Duration(seconds: 10));
+    repository.replies.last.complete((liked: true, likeCount: 4));
+    await tester.pump();
+
+    // then
+    expect(whileWaiting, (liked: true, likeCount: 4));
+    expect(repository.sent, [true, true]);
+    expect(failures, isEmpty);
+  });
+
   test('서버가 거부하면 변경 전 상태와 개수로 되돌리고 알린다', () async {
     // given
     final post = _post();
@@ -189,6 +208,17 @@ void main() {
 
     // then
     expect(viewModel.stateOf(feedPost), (liked: true, likeCount: 6));
+  });
+
+  test('하트와 개수가 어긋난 글에서 좋아요를 꺼도 개수는 0 아래로 보이지 않는다', () {
+    // given: 눌렀는데 0개로 읽힌 글
+    final post = _post(liked: true, likeCount: 0);
+
+    // when
+    viewModel.toggle(post);
+
+    // then
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 0));
   });
 
   test('보낼 변경이 남은 글은 새로 읽은 값으로 덮지 않는다', () {
