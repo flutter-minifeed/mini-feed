@@ -76,17 +76,15 @@ Future<({FakePostRepository posts, _FakeLikeRepository likes})> _pumpFeed(
   return (posts: posts, likes: likes);
 }
 
-void _expectHeart({required bool liked, required int count}) {
+// Figma대로 누른 상태는 배경으로만 구분해서, 화면 낭독기 정보(눌림 여부·개수)로 확인한다.
+void _expectHeart(
+  WidgetTester tester, {
+  required bool liked,
+  required int count,
+}) {
   expect(
-    find.descendant(
-      of: _like,
-      matching: find.byIcon(liked ? Icons.favorite : Icons.favorite_border),
-    ),
-    findsOneWidget,
-  );
-  expect(
-    find.descendant(of: _like, matching: find.text('$count')),
-    findsOneWidget,
+    tester.getSemantics(find.bySemanticsLabel('좋아요 $count개')),
+    containsSemantics(isToggled: liked),
   );
 }
 
@@ -101,10 +99,10 @@ void main() {
     await tester.pump();
 
     // then
-    _expectHeart(liked: true, count: 4);
+    _expectHeart(tester, liked: true, count: 4);
     hold.complete();
     await tester.pumpAndSettle();
-    _expectHeart(liked: true, count: 4);
+    _expectHeart(tester, liked: true, count: 4);
   });
 
   testWidgets('좋아요를 저장하지 못하면 누르기 전 하트와 개수로 돌아가고 안내가 뜬다', (tester) async {
@@ -117,8 +115,24 @@ void main() {
     await tester.pumpAndSettle();
 
     // then
-    _expectHeart(liked: false, count: 3);
-    expect(find.text('좋아요를 반영하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    _expectHeart(tester, liked: false, count: 3);
+    expect(find.text('좋아요를 반영하지 못했어요. 누르기 전 상태로 돌아갔어요.'), findsOneWidget);
+  });
+
+  testWidgets('실패 안내에서 다시 시도를 누르면 같은 좋아요를 다시 보낸다', (tester) async {
+    // given
+    final app = await _pumpFeed(tester);
+    app.likes.error = StateError('일시 오류');
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+
+    // when
+    app.likes.error = null;
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+
+    // then
+    _expectHeart(tester, liked: true, count: 4);
   });
 
   testWidgets('상세에서 좋아요를 누르고 돌아오면 피드에도 같은 하트와 개수가 보인다', (tester) async {
@@ -130,12 +144,12 @@ void main() {
     // when
     await tester.tap(_like);
     await tester.pumpAndSettle();
-    _expectHeart(liked: true, count: 4);
+    _expectHeart(tester, liked: true, count: 4);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
     // then
-    _expectHeart(liked: true, count: 4);
+    _expectHeart(tester, liked: true, count: 4);
   });
 
   testWidgets('다른 기기에서 바뀐 좋아요는 새로고침하면 피드와 상세에 같게 보인다', (tester) async {
@@ -156,9 +170,9 @@ void main() {
     await refreshed;
 
     // then
-    _expectHeart(liked: true, count: 5);
+    _expectHeart(tester, liked: true, count: 5);
     await tester.tap(find.byKey(const ValueKey('body-$_postId')));
     await tester.pumpAndSettle();
-    _expectHeart(liked: true, count: 5);
+    _expectHeart(tester, liked: true, count: 5);
   });
 }
