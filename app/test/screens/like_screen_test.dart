@@ -142,6 +142,28 @@ void main() {
     expect(app.posts.posts.single.likedByMe, isTrue);
   });
 
+  testWidgets('연결이 없을 때 상세에서 누르고 나가도 연결되면 서버에 반영되고 피드에 보인다', (tester) async {
+    // given: 상세에서 연결 없이 하트를 눌렀다.
+    final app = await _pumpFeed(tester);
+    await tester.tap(find.byKey(const ValueKey('body-$_postId')));
+    await tester.pumpAndSettle();
+    app.likes.error = const OfflineException();
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+
+    // when: 상세를 나간 뒤 연결이 돌아온다.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    app.likes.error = null;
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(tester.takeException(), isNull);
+    _expectHeart(tester, liked: true, count: 4);
+    expect(app.posts.posts.single.likedByMe, isTrue);
+  });
+
   testWidgets('실패 안내에서 다시 시도를 누르면 같은 좋아요를 다시 보낸다', (tester) async {
     // given
     final app = await _pumpFeed(tester);

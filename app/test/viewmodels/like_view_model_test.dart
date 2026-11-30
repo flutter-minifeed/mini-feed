@@ -250,4 +250,21 @@ void main() {
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
     expect(failures, [(post: post, reason: LikeFailure.rejected)]);
   });
+
+  testWidgets('기다리는 사이 글이 삭제되면 다시 보낼 때 누르기 전 상태로 돌아가고 삭제를 알린다', (tester) async {
+    // given: 켠 요청이 연결이 없어 기다리는 중이다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(const OfflineException());
+    await tester.pump();
+
+    // when: 다시 보냈을 때 글이 이미 삭제돼 있다.
+    await tester.pump(const Duration(seconds: 10));
+    repository.replies.last.complete(null);
+    await tester.pump();
+
+    // then
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
+    expect(failures, [(post: post, reason: LikeFailure.deleted)]);
+  });
 }
