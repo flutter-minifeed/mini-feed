@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../models/author.dart';
 import '../../models/post.dart';
+import '../offline_exception.dart';
 import 'post_repository.dart';
 
 class FirestorePostRepository implements PostRepository {
@@ -13,6 +14,7 @@ class FirestorePostRepository implements PostRepository {
   });
 
   static const _server = GetOptions(source: Source.server);
+  static const _cache = GetOptions(source: Source.cache);
 
   final FirebaseFirestore _firestore;
 
@@ -41,27 +43,41 @@ class FirestorePostRepository implements PostRepository {
         after.postId,
       ]);
     }
-    final snapshot = await query.limit(PostPage.pageSize).get(_server);
-    return PostPage(await _withLikedByMe(snapshot.docs));
+    final snapshot = await _serverOrCache(query.limit(PostPage.pageSize).get);
+    return PostPage(
+      await _withLikedByMe(snapshot.docs),
+      fromCache: snapshot.metadata.isFromCache,
+    );
   }
 
   @override
   Future<Post?> getPostById(String id) async {
-    final snapshot = await _posts.doc(id).get(_server);
+    final snapshot = await _serverOrCache(_posts.doc(id).get);
     if (!snapshot.exists) return null;
-    return _toPost(snapshot, likedByMe: await _isLikedByMe(snapshot.reference));
+    return _toPost(snapshot, likedByMe: await _isLikedByMe(snapshot));
   }
 
   // likedByMe는 공용 게시글 필드가 아니라 내 좋아요 문서가 있는지로 정한다(#18).
   // 규칙상 다른 사용자의 좋아요 문서는 읽을 수 없어서 글마다 내 문서만 확인한다.
+  // 글을 캐시에서 읽었다면 서버에 닿지 않는 상태라 좋아요도 바로 캐시에서 읽는다(#15).
+  // 캐시에 없는 좋아요 문서는 누르지 않은 것으로 보고, 글 조회 자체는 실패시키지 않는다.
   Future<bool> _isLikedByMe(
-    DocumentReference<Map<String, dynamic>> post,
+    DocumentSnapshot<Map<String, dynamic>> post,
   ) async {
-    final like = await post
-        .collection('likes')
-        .doc(currentUser.id)
-        .get(_server);
-    return like.exists;
+    final like = post.reference.collection('likes').doc(currentUser.id);
+    if (post.metadata.isFromCache) {
+      try {
+        return (await like.get(_cache)).exists;
+      } on FirebaseException catch (error) {
+        if (error.code != 'unavailable') rethrow;
+        return false;
+      }
+    }
+    try {
+      return (await _serverOrCache(like.get)).exists;
+    } on OfflineException {
+      return false;
+    }
   }
 
   // Future.wait는 넘긴 순서대로 결과를 돌려주므로 조회 순서가 유지된다.
@@ -70,10 +86,29 @@ class FirestorePostRepository implements PostRepository {
   ) {
     return Future.wait(
       docs.map(
-        (doc) async =>
-            _toPost(doc, likedByMe: await _isLikedByMe(doc.reference)),
+        (doc) async => _toPost(doc, likedByMe: await _isLikedByMe(doc)),
       ),
     );
+  }
+
+  // 서버에 연결할 수 없거나 제때 답하지 않을 때만 기기 캐시에서 다시 읽는다(#15).
+  // 복구를 확인하는 조회가 시간 초과로 끝나도 오프라인 상태와 재확인이 이어지게 한다.
+  // 권한 거부 같은 다른 오류는 캐시 값으로 가리지 않고 그대로 전달한다.
+  // 캐시에도 없는 문서면 OfflineException으로 알린다.
+  static Future<T> _serverOrCache<T>(
+    Future<T> Function(GetOptions options) read,
+  ) async {
+    try {
+      return await read(_server);
+    } on FirebaseException catch (error) {
+      if (!_isServerUnreachable(error)) rethrow;
+    }
+    try {
+      return await read(_cache);
+    } on FirebaseException catch (error) {
+      if (error.code != 'unavailable') rethrow;
+      throw const OfflineException();
+    }
   }
 
   @override
@@ -86,7 +121,13 @@ class FirestorePostRepository implements PostRepository {
         transaction,
       ) async {
         final snapshot = await transaction.get(ref);
-        if (snapshot.exists) return _toPost(snapshot, likedByMe: false);
+        if (snapshot.exists) {
+          // 앞선 요청이 이미 저장됐다면 그사이 좋아요를 눌렀을 수 있어 내 문서도 같이 읽는다.
+          final like = await transaction.get(
+            ref.collection('likes').doc(currentUser.id),
+          );
+          return _toPost(snapshot, likedByMe: like.exists);
+        }
 
         transaction.set(ref, {
           'authorId': currentUser.id,
@@ -115,6 +156,10 @@ class FirestorePostRepository implements PostRepository {
     }
   }
 }
+
+// 연결이 없거나 서버가 시한 안에 답하지 않으면 서버에 닿지 못한 것으로 본다(#15).
+bool _isServerUnreachable(FirebaseException error) =>
+    error.code == 'unavailable' || error.code == 'deadline-exceeded';
 
 Post _toPost(
   DocumentSnapshot<Map<String, dynamic>> snapshot, {
