@@ -117,22 +117,40 @@ void main() {
     expect(failures, [(post: post, reason: LikeFailure.deleted)]);
   });
 
-  test('보내는 중인 좋아요가 끝나야 다시 읽기를 시작할 수 있다', () async {
+  test('보내는 중인 좋아요가 끝난 뒤에 다시 읽기를 시작한다', () async {
     // given
     final post = _post();
     viewModel.toggle(post);
-    var idle = false;
-    unawaited(viewModel.whenIdle().then((_) => idle = true));
+    var started = false;
+    unawaited(viewModel.guardRead(() async => started = true));
     await _flush();
-    final idleWhileSending = idle;
+    final startedWhileSending = started;
 
     // when
     repository.replies.single.complete((liked: true, likeCount: 4));
     await _flush();
 
     // then
-    expect(idleWhileSending, isFalse);
-    expect(idle, isTrue);
+    expect(startedWhileSending, isFalse);
+    expect(started, isTrue);
+  });
+
+  test('어느 화면이든 다시 읽는 동안에는 하트를 눌러도 무시한다', () async {
+    // given: 피드가 글을 다시 읽는 중이다.
+    final read = Completer<void>();
+    unawaited(viewModel.guardRead(() => read.future));
+    await _flush();
+    final readingWhileLoading = viewModel.reading;
+
+    // when: 그 사이 상세에서 하트를 누른다.
+    viewModel.toggle(_post());
+    read.complete();
+    await _flush();
+
+    // then
+    expect(readingWhileLoading, isTrue);
+    expect(repository.sent, isEmpty);
+    expect(viewModel.reading, isFalse);
   });
 
   test('하트와 개수가 어긋난 글에서 좋아요를 꺼도 개수는 0 아래로 보이지 않는다', () {
