@@ -138,6 +138,18 @@ void main() {
     }
   });
 
+  test('같은 요청 ID로 게시를 다시 보내면 그사이 누른 내 좋아요를 표시한다', () async {
+    // given: 첫 요청은 저장됐지만 응답을 받지 못해 같은 요청 ID로 재시도하는 상황
+    final saved = await a.posts.addPost('재시도 글', requestId: 'issue18-retry');
+    await a.likes.setLike(saved.id, liked: true);
+
+    // when
+    final retried = await a.posts.addPost('재시도 글', requestId: saved.id);
+
+    // then
+    expect((retried.likedByMe, retried.likeCount), (true, 1));
+  });
+
   test('없는 게시글에 좋아요를 보내면 null을 돌려준다', () async {
     // when
     final state = await a.likes.setLike('missing-post', liked: true);
