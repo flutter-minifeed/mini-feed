@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../models/comment.dart';
 import '../models/post.dart';
+import '../repository/comment/comment_repository.dart';
 import '../repository/offline_exception.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
 import '../viewmodels/like_view_model.dart';
 import '../widgets/comment_input.dart';
@@ -27,10 +29,15 @@ class DetailScreen extends StatefulWidget {
     super.key,
     required this.postId,
     this.focusComment = false,
+    this.onCommentCount,
   });
 
   final String postId;
   final bool focusComment;
+
+  /// 댓글을 등록하면 서버가 확정한 댓글 수로 부른다(#20).
+  /// 피드는 이 값으로 같은 글 카드의 개수를 바꿔, 돌아왔을 때 다시 읽지 않아도 맞게 보인다.
+  final ValueChanged<int>? onCommentCount;
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -67,6 +74,9 @@ class _DetailScreenState extends State<DetailScreen> {
   // 글을 다시 읽는 중인 횟수. 읽는 중에 확정된 좋아요는 그 읽기 결과가 반영하므로 따로 넣지 않는다.
   int _reading = 0;
 
+  // #20 이 화면의 댓글 등록. 같은 본문의 재시도가 같은 요청 ID를 쓰도록 화면과 수명을 같이 한다.
+  CommentViewModel? _commentViewModel;
+
   @override
   void initState() {
     super.initState();
@@ -86,11 +96,18 @@ class _DetailScreenState extends State<DetailScreen> {
       _likeUpdates = likes?.updates.listen(_applyLike);
     }
     // RepositoryScope.of는 initState에서 부를 수 없어서, 여기서 처음 한 번만 부른다.
-    _data ??= _load(RepositoryScope.of(context));
+    final repositories = RepositoryScope.of(context);
+    _data ??= _load(repositories);
+    _commentViewModel ??= CommentViewModel(
+      repository: repositories.commentRepository,
+      author: repositories.postRepository.currentUser,
+      postId: widget.postId,
+    );
   }
 
   @override
   void dispose() {
+    _commentViewModel?.dispose();
     _likeUpdates?.cancel();
     _offlineRetry?.cancel();
     _draftCheckCooldown?.cancel();
@@ -229,8 +246,87 @@ class _DetailScreenState extends State<DetailScreen> {
         ?.requestKeyboard();
   }
 
-  void _sendComment(String body) {
-    // TODO(#20): MP3에서 commentRepository로 등록하고, 성공하면 입력을 지운다.
+  // #20 댓글 등록. 보내는 동안 입력을 고정하므로, 성공한 뒤 지우는 내용은 보낸 댓글과 같다.
+  // 실패하면 입력을 그대로 두고 안내한다. 연결이 끊겼으면 다시 읽어 오프라인 화면으로 바꾼다.
+  Future<void> _sendComment(String body) async {
+    final viewModel = _commentViewModel;
+    if (viewModel == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    final added = await viewModel.submit(body);
+    if (!mounted) return;
+    if (added != null) {
+      _applyAddedComment(added);
+      _commentController.clear();
+      return;
+    }
+    switch (viewModel.status) {
+      case CommentStatus.offline:
+        // 오프라인 화면은 입력을 막고 연결되면 자동으로 다시 읽는다(#15). 입력은 컨트롤러에 남는다.
+        _reload();
+      case CommentStatus.failed:
+        _showCommentFailure(messenger, '댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.');
+      case CommentStatus.timedOut:
+        _showCommentFailure(
+          messenger,
+          '응답이 늦어요. 입력한 내용은 그대로 있고, 요청한 댓글은 나중에 등록될 수 있어요.',
+        );
+      case CommentStatus.idle || CommentStatus.sending:
+        break;
+    }
+  }
+
+  // Figma '댓글 등록 실패'와 같이 오류 아이콘, 문구, 다시 시도를 띄운다.
+  // 다시 시도는 지금 입력칸의 내용을 보낸다. 같은 내용이면 같은 요청 ID라 두 번 등록되지 않는다.
+  void _showCommentFailure(ScaffoldMessengerState messenger, String message) {
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        action: SnackBarAction(label: '다시 시도', onPressed: _retryComment),
+      ),
+    );
+  }
+
+  void _retryComment() {
+    final body = _commentController.text.trim();
+    // 그사이 오프라인이 됐거나 내용을 지웠으면 보내지 않는다.
+    if (!mounted || _shown?.comments == null || !CommentInput.canSend(body)) {
+      return;
+    }
+    _sendComment(body);
+  }
+
+  // 등록한 댓글을 목록 끝(오래된 순의 마지막)에 붙이고 글의 댓글 수를 서버 값으로 바꾼다.
+  void _applyAddedComment(AddedComment added) {
+    final shown = _shown;
+    final comments = shown?.comments;
+    if (shown == null || comments == null) return;
+    final patched = (
+      post: shown.post.withCommentCount(added.commentCount),
+      comments: [
+        // 재시도가 이미 저장된 댓글을 돌려받았으면 같은 댓글을 두 번 넣지 않는다.
+        ...comments.where((comment) => comment.id != added.comment.id),
+        added.comment,
+      ],
+    );
+    // 등록 전에 시작한 다시 읽기가 늦게 끝나 이 댓글이 없는 목록으로 덮지 않게 한다.
+    _loadGeneration++;
+    _shown = patched;
+    setState(() {
+      _data = SynchronousFuture(patched);
+    });
+    widget.onCommentCount?.call(added.commentCount);
+    // 그사이 다른 사용자도 댓글을 달았으면 서버 개수가 목록보다 많다. 목록도 서버와 맞춘다.
+    if (added.commentCount != patched.comments.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
+    }
   }
 
   @override
@@ -305,11 +401,15 @@ class _DetailScreenState extends State<DetailScreen> {
               // 키보드가 없을 때는 SafeArea가 시스템 내비게이션 바만큼 띄운다.
               SafeArea(
                 top: false,
-                child: CommentInput(
-                  controller: _commentController,
-                  focusNode: _commentFocus,
-                  onSend: _sendComment,
-                  enabled: comments != null,
+                child: ListenableBuilder(
+                  listenable: _commentViewModel!,
+                  builder: (context, _) => CommentInput(
+                    controller: _commentController,
+                    focusNode: _commentFocus,
+                    onSend: _sendComment,
+                    enabled: comments != null,
+                    sending: _commentViewModel!.sending,
+                  ),
                 ),
               ),
             ],

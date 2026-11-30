@@ -37,4 +37,15 @@ class Post {
     commentCount: commentCount,
     likedByMe: likedByMe,
   );
+
+  /// 댓글 수만 바꾼 사본. 댓글을 등록한 뒤 서버가 확정한 개수를 화면의 글에 반영할 때 쓴다(#20).
+  Post withCommentCount(int commentCount) => Post(
+    id: id,
+    author: author,
+    body: body,
+    createdAt: createdAt,
+    likeCount: likeCount,
+    commentCount: commentCount,
+    likedByMe: likedByMe,
+  );
 }
