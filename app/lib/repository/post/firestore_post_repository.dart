@@ -31,7 +31,7 @@ class FirestorePostRepository implements PostRepository {
   @override
   Future<List<Post>> getPosts() async {
     final snapshot = await _newestFirst.get(_server);
-    return List.unmodifiable(await _readWithLikes(_refsOf(snapshot.docs)));
+    return List.unmodifiable(await _readPageWithLikes(snapshot.docs));
   }
 
   @override
@@ -46,7 +46,7 @@ class FirestorePostRepository implements PostRepository {
     final snapshot = await _serverOrCache(query.limit(PostPage.pageSize).get);
     if (!snapshot.metadata.isFromCache) {
       try {
-        final posts = await _readWithLikes(_refsOf(snapshot.docs));
+        final posts = await _readPageWithLikes(snapshot.docs);
         return PostPage(posts, fromCache: false);
       } on FirebaseException catch (error) {
         if (!_isServerUnreachable(error)) rethrow;
@@ -87,9 +87,11 @@ class FirestorePostRepository implements PostRepository {
   // 트랜잭션은 읽은 문서가 커밋 전에 바뀌면 처음부터 다시 읽는다.
   // 트랜잭션은 서버에서만 읽으므로 서버에 닿지 못하면 FirebaseException이 그대로 전달된다.
   // 그사이 삭제된 글은 결과에서 뺀다.
+  // [listed]가 있으면 다시 읽는 사이 삭제된 글을 빼지 않고 목록에서 받은 값으로 둔다.
   Future<List<Post>> _readWithLikes(
-    List<DocumentReference<Map<String, dynamic>>> refs,
-  ) {
+    List<DocumentReference<Map<String, dynamic>>> refs, {
+    List<DocumentSnapshot<Map<String, dynamic>>>? listed,
+  }) {
     return _firestore.runTransaction<List<Post>>((transaction) async {
       final posts = await Future.wait(refs.map((ref) => transaction.get(ref)));
       final likes = await Future.wait(
@@ -97,10 +99,19 @@ class FirestorePostRepository implements PostRepository {
       );
       return [
         for (var i = 0; i < refs.length; i++)
-          if (posts[i].exists) _toPost(posts[i], likedByMe: likes[i].exists),
+          if (posts[i].exists)
+            _toPost(posts[i], likedByMe: likes[i].exists)
+          else if (listed != null)
+            _toPost(listed[i], likedByMe: likes[i].exists),
       ];
     });
   }
+
+  // 목록에서 받은 글 수를 그대로 유지한다. 빼면 20개짜리 페이지가 짧아져 다음 페이지가
+  // 없는 것으로 보이기 때문이다. 삭제된 글은 다음 새로고침에서 사라진다.
+  Future<List<Post>> _readPageWithLikes(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) => _readWithLikes(_refsOf(docs), listed: docs);
 
   // 서버에 닿지 못할 때는 내 좋아요도 캐시에서 읽는다(#15).
   // 캐시에 없는 좋아요 문서는 누르지 않은 것으로 보고, 글 조회 자체는 실패시키지 않는다.
