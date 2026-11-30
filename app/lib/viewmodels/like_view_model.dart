@@ -32,7 +32,9 @@ abstract interface class LikeViewModel implements Listenable {
   /// 화면이 서버에 글을 읽으러 가기 직전에 부른다. 받은 값을 [refresh]에 그대로 넘긴다.
   int startRead();
 
-  /// 화면이 서버에서 새로 읽은 글을 넘긴다. 보낼 변경이 없는 글은 이 값을 쓴다.
+  /// 화면이 서버에서 새로 읽은 글을 넘긴다. 누른 적 있는 글 중 보낼 변경이 없는 글은
+  /// 이 값을 새 기준으로 쓴다. 누른 적 없는 글은 [stateOf]가 화면이 가진 글 값을 그대로
+  /// 쓰므로 기록하지 않는다. 화면 사이 글 값 동기화는 이 객체의 역할이 아니다.
   ///
   /// 새로 읽은 값에는 다른 사용자의 좋아요까지 들어 있어서다. 피드·상세가 글을 읽는 시점이
   /// 달라 값만 보고는 어느 쪽이 최신인지 알 수 없으므로, 캐시에서 읽은 글은 넘기지 않는다.
@@ -86,7 +88,8 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
       final change = _changes[post.id];
       if (change == null || change.pending) continue;
       if (readStartedAt < change.version) continue;
-      // 다른 화면에 남은 이전 글도 이 값으로 보이도록 변경 기록을 지우지 않고 바꾼다.
+      // 누른 적 있는 글은 화면마다 가진 글 값이 달라도 같은 상태가 보이도록,
+      // 변경 기록을 지우지 않고 기준값만 바꾼다.
       change.confirmed = _stateIn(post);
       change.desired = post.likedByMe;
       change.version = readStartedAt;
