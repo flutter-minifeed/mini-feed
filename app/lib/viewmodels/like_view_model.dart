@@ -8,6 +8,10 @@ import '../repository/like/like_repository.dart';
 /// 서버가 확정한 한 게시글의 좋아요.
 typedef LikeUpdate = ({String postId, LikeState state});
 
+/// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 글과 이유.
+/// [post]는 누르기 전 글이라, 다시 시도할 때 그대로 [LikeViewModel.toggle]에 넘긴다.
+typedef LikeFailureEvent = ({Post post, LikeFailure reason});
+
 /// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 이유. 화면은 이 값으로 안내 문구를 고른다.
 enum LikeFailure {
   /// 서버가 요청을 거부했거나 저장하지 못했다.
@@ -36,7 +40,7 @@ abstract interface class LikeViewModel implements Listenable {
   Stream<LikeUpdate> get updates;
 
   /// 서버에 반영하지 못하고 되돌릴 때마다 알린다.
-  Stream<LikeFailure> get failures;
+  Stream<LikeFailureEvent> get failures;
 
   /// 보내는 중인 좋아요가 모두 끝나면 완료된다.
   ///
@@ -66,7 +70,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   // 화면이 확정 값을 받는 즉시 글을 바꿔야, 보내는 중 표시가 사라지는 사이에
   // 누르기 전 값이 한 프레임 보이지 않는다. 그래서 동기로 알린다.
   final _updates = StreamController<LikeUpdate>.broadcast(sync: true);
-  final _failures = StreamController<LikeFailure>.broadcast();
+  final _failures = StreamController<LikeFailureEvent>.broadcast();
   Completer<void>? _idle;
   bool _disposed = false;
 
@@ -74,7 +78,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   Stream<LikeUpdate> get updates => _updates.stream;
 
   @override
-  Stream<LikeFailure> get failures => _failures.stream;
+  Stream<LikeFailureEvent> get failures => _failures.stream;
 
   @override
   LikeState stateOf(Post post) =>
@@ -99,24 +103,24 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     try {
       result = await _repository.setLike(post.id, liked: liked);
     } catch (_) {
-      _finish(post.id, failure: LikeFailure.rejected);
+      _finish(post, failure: LikeFailure.rejected);
       return;
     }
     if (result == null) {
-      _finish(post.id, failure: LikeFailure.deleted);
+      _finish(post, failure: LikeFailure.deleted);
       return;
     }
-    _finish(post.id, confirmed: result);
+    _finish(post, confirmed: result);
   }
 
   // 확정 값을 먼저 알려 화면의 글을 바꾼 뒤 보내는 중 표시를 지운다.
   // 실패면 보내는 중 표시만 지워 화면이 가진 누르기 전 글로 돌아가게 한다.
-  void _finish(String postId, {LikeState? confirmed, LikeFailure? failure}) {
+  void _finish(Post post, {LikeState? confirmed, LikeFailure? failure}) {
     if (_disposed) return;
-    if (confirmed != null) _updates.add((postId: postId, state: confirmed));
-    _sending.remove(postId);
+    if (confirmed != null) _updates.add((postId: post.id, state: confirmed));
+    _sending.remove(post.id);
     notifyListeners();
-    if (failure != null) _failures.add(failure);
+    if (failure != null) _failures.add((post: post, reason: failure));
     if (_sending.isEmpty) {
       _idle?.complete();
       _idle = null;
