@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/comment.dart';
 import '../models/post.dart';
 import '../repository/offline_exception.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/like_scope.dart';
+import '../viewmodels/like_view_model.dart';
 import '../widgets/comment_input.dart';
 import '../widgets/comment_tile.dart';
 import '../widgets/offline_banner.dart';
@@ -57,6 +60,13 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _draftChangedDuringCooldown = false;
   Timer? _draftCheckCooldown;
 
+  // #18 피드와 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
+  LikeViewModel? _likes;
+  StreamSubscription<LikeUpdate>? _likeUpdates;
+
+  // 글을 다시 읽는 중인 횟수. 읽는 동안에는 하트를 막는다.
+  int _reading = 0;
+
   @override
   void initState() {
     super.initState();
@@ -69,12 +79,19 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final likes = LikeScope.maybeOf(context);
+    if (likes != _likes) {
+      _likeUpdates?.cancel();
+      _likes = likes;
+      _likeUpdates = likes?.updates.listen(_applyLike);
+    }
     // RepositoryScope.of는 initState에서 부를 수 없어서, 여기서 처음 한 번만 부른다.
     _data ??= _load(RepositoryScope.of(context));
   }
 
   @override
   void dispose() {
+    _likeUpdates?.cancel();
     _offlineRetry?.cancel();
     _draftCheckCooldown?.cancel();
     _commentController.dispose();
@@ -87,6 +104,7 @@ class _DetailScreenState extends State<DetailScreen> {
     // 늦게 끝난 이전 읽기가 최신 결과의 상태나 재확인 예약을 덮어쓰지 않게 한다.
     bool isLatest() => mounted && generation == _loadGeneration;
     final shown = _shown;
+    _reading++;
     try {
       final result = await _read(repositories, isLatest);
       if (isLatest()) _shown = result;
@@ -103,6 +121,8 @@ class _DetailScreenState extends State<DetailScreen> {
         if (!online) _scheduleOfflineRetry();
       }
       return shown;
+    } finally {
+      _reading--;
     }
   }
 
@@ -110,6 +130,8 @@ class _DetailScreenState extends State<DetailScreen> {
     RepositoryScope repositories,
     bool Function() isLatest,
   ) async {
+    // 보내는 중인 좋아요가 끝난 뒤 읽어야 확정한 좋아요를 누르기 전 값으로 덮지 않는다(#18).
+    await _likes?.whenIdle();
     final Post? post;
     try {
       post = await repositories.postRepository.getPostById(widget.postId);
@@ -177,6 +199,26 @@ class _DetailScreenState extends State<DetailScreen> {
     });
   }
 
+  // 서버가 확정한 좋아요를 보여주던 글에 넣는다(#18). 다시 읽는 중이면 그 결과가
+  // 확정 뒤의 서버 값을 가져오므로 그대로 둔다.
+  void _applyLike(LikeUpdate update) {
+    final shown = _shown;
+    if (!mounted || _reading > 0 || shown == null) return;
+    if (shown.post.id != update.postId) return;
+    final patched = (
+      post: shown.post.withLike(
+        likedByMe: update.state.liked,
+        likeCount: update.state.likeCount,
+      ),
+      comments: shown.comments,
+    );
+    _shown = patched;
+    // 이미 끝난 결과라 FutureBuilder가 기다리는 표시 없이 바로 그린다.
+    setState(() {
+      _data = SynchronousFuture(patched);
+    });
+  }
+
   // 상세 안의 댓글 버튼. 입력창을 직접 누른 것과 같게 처리한다(#49 글쓰기와 같은 방식).
   // 포커스가 없으면 포커스를 주고, Android 뒤로가기로 키보드만 내린 상태(포커스는 남음)면
   // 키보드를 다시 올린다.
@@ -218,6 +260,7 @@ class _DetailScreenState extends State<DetailScreen> {
           }
           // 글과 댓글의 상대 시간을 같은 시각 기준으로 센다.
           final now = DateTime.now();
+          final likes = _likes;
           final comments = data.comments;
           return Column(
             children: [
@@ -230,9 +273,12 @@ class _DetailScreenState extends State<DetailScreen> {
                 child: ListView(
                   children: [
                     PostCard(
-                      post: data.post,
+                      post: likes?.shown(data.post) ?? data.post,
                       now: now,
                       onComments: _focusCommentInput,
+                      onLike: likes == null || _reading > 0
+                          ? null
+                          : () => likes.toggle(data.post),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
