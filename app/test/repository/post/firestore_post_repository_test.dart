@@ -84,6 +84,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue((Transaction _) async => null as Post?);
+    registerFallbackValue((Transaction _) async => <Post>[]);
     // orderBy(FieldPath.documentId)의 인자를 any()로 받기 위한 대체값.
     registerFallbackValue(FieldPath.documentId);
   });
@@ -132,6 +133,10 @@ void main() {
     );
   });
 
+  // 서버 조회는 글과 내 좋아요를 한 트랜잭션에서 읽는다(#18 리뷰).
+  Future<List<Post>> readOnServer() =>
+      firestore.runTransaction<List<Post>>(any());
+
   group('#15 오프라인 조회', () {
     final cachedPost = {
       'authorId': 'writer',
@@ -176,6 +181,38 @@ void main() {
       expect(result.fromCache, isTrue);
     });
 
+    test('목록을 받은 뒤 좋아요를 서버에서 읽지 못하면 캐시 결과로 알려 재조회하게 한다', () async {
+      // given: 목록은 서버에서 받았지만 글·좋아요를 읽는 사이 연결이 끊긴다.
+      final byTime = _Query();
+      final ordered = _Query();
+      final limited = _Query();
+      final page = _QuerySnapshot();
+      final doc = _QueryDoc();
+      final metadata = _metadata(fromCache: false);
+      when(
+        () => posts.orderBy('createdAt', descending: true),
+      ).thenReturn(byTime);
+      when(
+        () => byTime.orderBy(any(), descending: any(named: 'descending')),
+      ).thenReturn(ordered);
+      when(() => ordered.limit(20)).thenReturn(limited);
+      when(() => limited.get(_server)).thenAnswer((_) async => page);
+      when(() => page.metadata).thenReturn(metadata);
+      when(() => page.docs).thenReturn([doc]);
+      when(() => doc.id).thenReturn('test-post');
+      when(() => doc.data()).thenReturn(cachedPost);
+      when(() => doc.reference).thenReturn(post);
+      when(readOnServer).thenThrow(_firebaseError('unavailable'));
+      _cacheLike(_myLike(post), exists: true);
+
+      // when
+      final result = await repository.getPostPage();
+
+      // then
+      expect(result.posts.single.likedByMe, isTrue);
+      expect(result.fromCache, isTrue);
+    });
+
     test('서버에 연결할 수 없으면 캐시에 남은 글 상세를 돌려준다', () async {
       // given
       when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
@@ -206,6 +243,27 @@ void main() {
 
       // then
       expect(result?.body, '캐시된 글');
+    });
+
+    test('글을 서버에서 읽은 뒤 좋아요를 서버에서 읽지 못하면 캐시 좋아요로 표시한다', () async {
+      // given: 글은 서버에서 읽었지만 글·좋아요를 함께 읽는 사이 연결이 끊긴다.
+      final online = _Snapshot();
+      final metadata = _metadata(fromCache: false);
+      when(() => online.metadata).thenReturn(metadata);
+      when(() => online.exists).thenReturn(true);
+      when(() => online.data()).thenReturn(cachedPost);
+      when(() => online.id).thenReturn('test-post');
+      when(() => online.reference).thenReturn(post);
+      when(() => post.get(_server)).thenAnswer((_) async => online);
+      when(readOnServer).thenThrow(_firebaseError('unavailable'));
+      _cacheLike(_myLike(post), exists: true);
+
+      // when
+      final result = await repository.getPostById('test-post');
+
+      // then
+      expect(result?.body, '캐시된 글');
+      expect(result?.likedByMe, isTrue);
     });
 
     test('서버와 캐시 모두에서 글을 읽지 못하면 없는 글이 아니라 오프라인으로 알린다', () async {

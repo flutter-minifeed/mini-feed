@@ -31,7 +31,7 @@ class FirestorePostRepository implements PostRepository {
   @override
   Future<List<Post>> getPosts() async {
     final snapshot = await _newestFirst.get(_server);
-    return List.unmodifiable(await _withLikedByMe(snapshot.docs));
+    return List.unmodifiable(await _readWithLikes(_refsOf(snapshot.docs)));
   }
 
   @override
@@ -44,57 +44,95 @@ class FirestorePostRepository implements PostRepository {
       ]);
     }
     final snapshot = await _serverOrCache(query.limit(PostPage.pageSize).get);
-    return PostPage(
-      await _withLikedByMe(snapshot.docs),
-      fromCache: snapshot.metadata.isFromCache,
-    );
+    if (!snapshot.metadata.isFromCache) {
+      try {
+        final posts = await _readWithLikes(_refsOf(snapshot.docs));
+        return PostPage(posts, fromCache: false);
+      } on FirebaseException catch (error) {
+        if (!_isServerUnreachable(error)) rethrow;
+      }
+    }
+    // 목록을 서버에서 받았어도 좋아요를 캐시에서 읽었다면 캐시 결과로 알린다.
+    // 피드가 오프라인 안내와 재조회를 예약해, 연결이 돌아오면 서버 값으로 바뀐다.
+    return PostPage(await _withCachedLikes(snapshot.docs), fromCache: true);
   }
 
   @override
   Future<Post?> getPostById(String id) async {
+    // 목록과 같이 글을 먼저 #15 순서(서버 → 캐시)로 읽어 오프라인 판단을 그대로 따른다.
+    // 트랜잭션은 SDK의 연결 끊김 상태를 일반 조회처럼 따르지 않아, 서버에서 읽혔을 때만 쓴다.
     final snapshot = await _serverOrCache(_posts.doc(id).get);
     if (!snapshot.exists) return null;
-    return _toPost(snapshot, likedByMe: await _isLikedByMe(snapshot));
+    if (!snapshot.metadata.isFromCache) {
+      try {
+        return (await _readWithLikes([snapshot.reference])).firstOrNull;
+      } on FirebaseException catch (error) {
+        if (!_isServerUnreachable(error)) rethrow;
+      }
+    }
+    return _toPost(
+      snapshot,
+      likedByMe: await _isLikedInCache(snapshot.reference),
+    );
   }
 
   // likedByMe는 공용 게시글 필드가 아니라 내 좋아요 문서가 있는지로 정한다(#18).
   // 규칙상 다른 사용자의 좋아요 문서는 읽을 수 없어서 글마다 내 문서만 확인한다.
-  // 글을 캐시에서 읽었다면 서버에 닿지 않는 상태라 좋아요도 바로 캐시에서 읽는다(#15).
+  DocumentReference<Map<String, dynamic>> _myLike(
+    DocumentReference<Map<String, dynamic>> post,
+  ) => post.collection('likes').doc(currentUser.id);
+
+  // 글과 내 좋아요를 한 트랜잭션에서 읽어 하트와 개수가 같은 시점의 값이 되게 한다.
+  // 따로 읽으면 그 사이 저장된 좋아요 때문에 '눌렀는데 0개' 같은 조합이 나올 수 있다.
+  // 트랜잭션은 읽은 문서가 커밋 전에 바뀌면 처음부터 다시 읽는다.
+  // 트랜잭션은 서버에서만 읽으므로 서버에 닿지 못하면 FirebaseException이 그대로 전달된다.
+  // 그사이 삭제된 글은 결과에서 뺀다.
+  Future<List<Post>> _readWithLikes(
+    List<DocumentReference<Map<String, dynamic>>> refs,
+  ) {
+    return _firestore.runTransaction<List<Post>>((transaction) async {
+      final posts = await Future.wait(refs.map((ref) => transaction.get(ref)));
+      final likes = await Future.wait(
+        refs.map((ref) => transaction.get(_myLike(ref))),
+      );
+      return [
+        for (var i = 0; i < refs.length; i++)
+          if (posts[i].exists) _toPost(posts[i], likedByMe: likes[i].exists),
+      ];
+    });
+  }
+
+  // 서버에 닿지 못할 때는 내 좋아요도 캐시에서 읽는다(#15).
   // 캐시에 없는 좋아요 문서는 누르지 않은 것으로 보고, 글 조회 자체는 실패시키지 않는다.
-  Future<bool> _isLikedByMe(
-    DocumentSnapshot<Map<String, dynamic>> post,
+  Future<bool> _isLikedInCache(
+    DocumentReference<Map<String, dynamic>> post,
   ) async {
-    final like = post.reference.collection('likes').doc(currentUser.id);
-    if (post.metadata.isFromCache) {
-      try {
-        return (await like.get(_cache)).exists;
-      } on FirebaseException catch (error) {
-        if (error.code != 'unavailable') rethrow;
-        return false;
-      }
-    }
     try {
-      return (await _serverOrCache(like.get)).exists;
+      return (await _cacheOrOffline(_myLike(post).get)).exists;
     } on OfflineException {
       return false;
     }
   }
 
   // Future.wait는 넘긴 순서대로 결과를 돌려주므로 조회 순서가 유지된다.
-  Future<List<Post>> _withLikedByMe(
+  Future<List<Post>> _withCachedLikes(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
   ) {
     return Future.wait(
       docs.map(
-        (doc) async => _toPost(doc, likedByMe: await _isLikedByMe(doc)),
+        (doc) async =>
+            _toPost(doc, likedByMe: await _isLikedInCache(doc.reference)),
       ),
     );
   }
 
+  static List<DocumentReference<Map<String, dynamic>>> _refsOf(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) => [for (final doc in docs) doc.reference];
+
   // 서버에 연결할 수 없거나 제때 답하지 않을 때만 기기 캐시에서 다시 읽는다(#15).
   // 복구를 확인하는 조회가 시간 초과로 끝나도 오프라인 상태와 재확인이 이어지게 한다.
   // 권한 거부 같은 다른 오류는 캐시 값으로 가리지 않고 그대로 전달한다.
-  // 캐시에도 없는 문서면 OfflineException으로 알린다.
   static Future<T> _serverOrCache<T>(
     Future<T> Function(GetOptions options) read,
   ) async {
@@ -103,6 +141,13 @@ class FirestorePostRepository implements PostRepository {
     } on FirebaseException catch (error) {
       if (!_isServerUnreachable(error)) rethrow;
     }
+    return _cacheOrOffline(read);
+  }
+
+  // 캐시에도 없는 문서면 OfflineException으로 알린다.
+  static Future<T> _cacheOrOffline<T>(
+    Future<T> Function(GetOptions options) read,
+  ) async {
     try {
       return await read(_cache);
     } on FirebaseException catch (error) {
@@ -123,9 +168,7 @@ class FirestorePostRepository implements PostRepository {
         final snapshot = await transaction.get(ref);
         if (snapshot.exists) {
           // 앞선 요청이 이미 저장됐다면 그사이 좋아요를 눌렀을 수 있어 내 문서도 같이 읽는다.
-          final like = await transaction.get(
-            ref.collection('likes').doc(currentUser.id),
-          );
+          final like = await transaction.get(_myLike(ref));
           return _toPost(snapshot, likedByMe: like.exists);
         }
 
