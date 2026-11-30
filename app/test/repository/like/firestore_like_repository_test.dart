@@ -18,6 +18,8 @@ class _Collection extends Mock
 
 class _DocRef extends Mock implements DocumentReference<Map<String, dynamic>> {}
 
+const _server = GetOptions(source: Source.server);
+
 void main() {
   late _Firestore firestore;
   late FirestoreLikeRepository repository;
@@ -68,6 +70,36 @@ void main() {
       repository.setLike('test-post', liked: true),
       throwsA(isA<TimeoutException>()),
     );
+  });
+
+  test('좋아요를 저장하면 글과 내 좋아요를 서버에서 다시 읽어 기기 캐시를 맞춘다', () async {
+    // given: 저장은 성공하고, 캐시를 맞추는 조회는 연결이 끊겨 실패한다.
+    final posts = _Collection();
+    final post = _DocRef();
+    final likes = _Collection();
+    final like = _DocRef();
+    when(() => firestore.collection('posts')).thenReturn(posts);
+    when(() => posts.doc('test-post')).thenReturn(post);
+    when(() => post.collection('likes')).thenReturn(likes);
+    when(() => likes.doc('u')).thenReturn(like);
+    when(
+      () => firestore.runTransaction<LikeState?>(any()),
+    ).thenAnswer((_) async => (liked: true, likeCount: 1));
+    final offline = FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'unavailable',
+    );
+    when(() => post.get(_server)).thenAnswer((_) async => throw offline);
+    when(() => like.get(_server)).thenAnswer((_) async => throw offline);
+
+    // when
+    final result = await repository.setLike('test-post', liked: true);
+    await Future<void>.delayed(Duration.zero);
+
+    // then: 캐시를 맞추지 못해도 저장 결과는 그대로 돌려준다.
+    expect(result, (liked: true, likeCount: 1));
+    verify(() => post.get(_server)).called(1);
+    verify(() => like.get(_server)).called(1);
   });
 
   test('좋아요 저장 권한 오류는 오프라인으로 바뀌지 않는다', () async {
