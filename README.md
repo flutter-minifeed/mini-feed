@@ -34,7 +34,7 @@ Android 앱을 열면 시작 화면에서 익명 인증과 고정 프로필을 �
 
 1. **Authentication → 로그인 방법**에서 **익명**을 사용 설정합니다.
 2. **Firestore Database → 데이터베이스 만들기**에서 기본 데이터베이스 `(default)`를 만듭니다.
-3. **Firestore Database → 규칙**에서 [검증에 사용한 Firestore 규칙 원본](https://raw.githubusercontent.com/flutter-minifeed/mini-feed/fb7ded846e7389b2b9d0fa46cba55c92134ddccd/firestore.rules)의 전체 내용을 붙여 넣고 **게시**합니다. 앱이 첫 실행 때 본인 프로필을 만들고 글을 게시할 때 문서를 저장하므로, 빈 데이터베이스에 예시 글을 미리 넣을 필요는 없습니다.
+3. **Firestore Database → 규칙**에서 README와 같은 폴더에 있는 [`firestore.rules`](firestore.rules)의 전체 내용을 붙여 넣고 **게시**합니다. 좋아요 규칙(#18)이 들어 있어야 하트를 누를 수 있습니다. 앱이 첫 실행 때 본인 프로필을 만들고 글을 게시할 때 문서를 저장하므로, 빈 데이터베이스에 예시 글을 미리 넣을 필요는 없습니다.
 
 Git과 제출 ZIP에는 `.env`, `app/android/app/google-services.json`, `app/lib/firebase_options.dart`, `app/firebase.json`, 빌드 결과와 캐시를 넣지 않습니다. ZIP을 만들 때는 `.gitignore`가 적용되지 않으므로 압축 대상에서 직접 뺍니다. 루트의 `.env.example`과 이 설정·실행 안내는 제출물에 포함합니다.
 
