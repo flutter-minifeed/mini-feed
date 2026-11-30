@@ -7,6 +7,7 @@ import 'package:minifeed/main.dart';
 import 'package:minifeed/models/author.dart';
 import 'package:minifeed/models/post.dart';
 import 'package:minifeed/repository/like/like_repository.dart';
+import 'package:minifeed/repository/offline_exception.dart';
 import 'package:minifeed/repository/repository_scope.dart';
 import 'package:minifeed/viewmodels/like_scope.dart';
 import 'package:minifeed/viewmodels/like_view_model.dart';
@@ -120,6 +121,25 @@ void main() {
     // then
     _expectHeart(tester, liked: false, count: 3);
     expect(find.text('좋아요를 반영하지 못했어요. 누르기 전 상태로 돌아갔어요.'), findsOneWidget);
+  });
+
+  testWidgets('연결이 없을 때 누른 좋아요는 그대로 보이고 연결되면 서버에 반영된다', (tester) async {
+    // given
+    final app = await _pumpFeed(tester);
+    app.likes.error = const OfflineException();
+
+    // when
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+    _expectHeart(tester, liked: true, count: 4);
+    expect(find.text('좋아요를 반영하지 못했어요. 누르기 전 상태로 돌아갔어요.'), findsNothing);
+    app.likes.error = null;
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    // then
+    _expectHeart(tester, liked: true, count: 4);
+    expect(app.posts.posts.single.likedByMe, isTrue);
   });
 
   testWidgets('실패 안내에서 다시 시도를 누르면 같은 좋아요를 다시 보낸다', (tester) async {
