@@ -79,6 +79,10 @@ class FakeCommentRepository implements CommentRepository {
     required Author author,
     required String requestId,
   }) async {
+    addRequestIds.add(requestId);
+    await blockAddUntil?.future;
+    final error = addError;
+    if (error != null) throw error;
     // 실제 저장소와 같은 계약: 같은 요청 ID는 한 번만 저장하고 기존 댓글을 돌려준다.
     final saved = comments
         .where((c) => c.postId == postId && c.id == requestId)
@@ -96,6 +100,15 @@ class FakeCommentRepository implements CommentRepository {
     final count = comments.where((c) => c.postId == postId).length;
     return (comment: comment, commentCount: count);
   }
+
+  /// #20 댓글 등록 화면 테스트용. 등록을 부를 때마다 받은 요청 ID를 기록한다.
+  final List<String> addRequestIds = [];
+
+  /// 있으면 등록 요청이 이 Completer가 끝날 때까지 기다린다(응답 지연·중복 탭 재현).
+  Completer<void>? blockAddUntil;
+
+  /// 있으면 등록 요청이 저장하지 않고 이 오류를 던진다.
+  Object? addError;
 }
 
 Future<FakePostRepository> pumpApp(WidgetTester tester) async {
