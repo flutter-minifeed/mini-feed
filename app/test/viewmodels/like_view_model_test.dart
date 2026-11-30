@@ -100,7 +100,9 @@ void main() {
 
     // then
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
-    expect(failures, [(post: post, reason: LikeFailure.rejected)]);
+    expect(failures, [
+      (post: post, liked: true, reason: LikeFailure.rejected),
+    ]);
     expect(updates, isEmpty);
   });
 
@@ -115,7 +117,9 @@ void main() {
 
     // then
     expect(viewModel.stateOf(post), (liked: true, likeCount: 1));
-    expect(failures, [(post: post, reason: LikeFailure.deleted)]);
+    expect(failures, [
+      (post: post, liked: false, reason: LikeFailure.deleted),
+    ]);
   });
 
   test('보내는 중인 좋아요가 끝난 뒤에 다시 읽기를 시작한다', () async {
@@ -248,7 +252,9 @@ void main() {
 
     // then
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
-    expect(failures, [(post: post, reason: LikeFailure.rejected)]);
+    expect(failures, [
+      (post: post, liked: true, reason: LikeFailure.rejected),
+    ]);
   });
 
   testWidgets('기다리는 사이 글이 삭제되면 다시 보낼 때 누르기 전 상태로 돌아가고 삭제를 알린다', (tester) async {
@@ -265,7 +271,9 @@ void main() {
 
     // then
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
-    expect(failures, [(post: post, reason: LikeFailure.deleted)]);
+    expect(failures, [
+      (post: post, liked: true, reason: LikeFailure.deleted),
+    ]);
   });
 
   test('기다리는 동안 글을 새로 읽으면 새로 읽은 값에 마지막 상태를 얹어 보여준다', () async {
@@ -283,5 +291,25 @@ void main() {
     expect(othersLiked, (liked: true, likeCount: 6));
     expect(saved, (liked: true, likeCount: 5));
     viewModel.dispose();
+  });
+
+  testWidgets('원래 상태로 되돌린 좋아요가 거부되면 다시 시도는 보내려던 상태를 보낸다', (tester) async {
+    // given: 켠 요청이 시간 초과로 끝나고, 기다리는 동안 다시 끈다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(TimeoutException('응답 없음'));
+    await tester.pump();
+    viewModel.toggle(post);
+    await tester.pump(const Duration(seconds: 10));
+
+    // when: 끈 상태를 다시 보냈는데 거부돼, 안내에서 다시 시도를 누른다.
+    repository.replies.last.completeError(StateError('일시 오류'));
+    await tester.pump();
+    viewModel.retry(failures.single);
+
+    // then: 누르기 전 글의 반대(켬)가 아니라 보내려던 끈 상태를 보낸다.
+    expect(failures.single.liked, isFalse);
+    expect(repository.sent, [true, false, false]);
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
   });
 }
