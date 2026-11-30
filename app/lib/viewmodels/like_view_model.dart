@@ -154,11 +154,10 @@ class _LikeChange {
   // 서버에 보내는 중이거나 아직 보내지 못한 변경이 있다.
   bool get pending => sending || desired != confirmed.liked;
 
+  // 서버 값이 어긋나 있어도(눌렀는데 0개) 개수가 0 아래로 보이지 않게 한다.
   LikeState get shown {
     if (desired == confirmed.liked) return confirmed;
-    return (
-      liked: desired,
-      likeCount: confirmed.likeCount + (desired ? 1 : -1),
-    );
+    final count = confirmed.likeCount + (desired ? 1 : -1);
+    return (liked: desired, likeCount: count < 0 ? 0 : count);
   }
 }
