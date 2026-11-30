@@ -10,6 +10,8 @@ import 'like_repository.dart';
 class FirestoreLikeRepository implements LikeRepository {
   FirestoreLikeRepository({required this._firestore, required this._userId});
 
+  static const _server = GetOptions(source: Source.server);
+
   final FirebaseFirestore _firestore;
 
   /// 좋아요 문서 ID로 쓰는 현재 사용자 UID.
@@ -18,7 +20,9 @@ class FirestoreLikeRepository implements LikeRepository {
   @override
   Future<LikeState?> setLike(String postId, {required bool liked}) async {
     try {
-      return await _setLike(postId, liked: liked);
+      final result = await _setLike(postId, liked: liked);
+      if (result != null) unawaited(_refreshCache(postId));
+      return result;
     } on FirebaseException catch (error) {
       // 트랜잭션은 서버 연결이 필요하다. #15의 오프라인 계약대로 바꿔, 오프라인 좋아요
       // 전송(#19)이 Firestore 코드를 몰라도 실패 이유를 구분하게 한다.
@@ -29,6 +33,19 @@ class FirestoreLikeRepository implements LikeRepository {
       }
       rethrow;
     }
+  }
+
+  // 트랜잭션은 서버에만 쓰고 기기 캐시는 바꾸지 않는다. 그대로 두면 연결이 끊긴 뒤
+  // 상세가 캐시에서 읽을 때 누르기 전 하트와 개수가 보인다(#19). 저장한 글과 내 좋아요를
+  // 일반 조회로 한 번 더 읽어 캐시를 서버 값으로 맞춘다. 저장은 이미 끝났으므로 실패는 무시한다.
+  Future<void> _refreshCache(String postId) async {
+    try {
+      final post = _firestore.collection('posts').doc(postId);
+      await Future.wait([
+        post.get(_server),
+        post.collection('likes').doc(_userId).get(_server),
+      ]);
+    } catch (_) {}
   }
 
   Future<LikeState?> _setLike(String postId, {required bool liked}) {
