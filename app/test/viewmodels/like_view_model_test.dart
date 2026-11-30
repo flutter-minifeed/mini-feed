@@ -267,4 +267,21 @@ void main() {
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
     expect(failures, [(post: post, reason: LikeFailure.deleted)]);
   });
+
+  test('기다리는 동안 글을 새로 읽으면 새로 읽은 값에 마지막 상태를 얹어 보여준다', () async {
+    // given: 켠 요청이 연결이 없어 기다리는 중이다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(const OfflineException());
+    await _flush();
+
+    // when: 화면이 글을 새로 읽는다. 다른 사용자가 2명 더 눌렀거나, 앞 요청이 저장돼 있었다.
+    final othersLiked = viewModel.stateOf(_post(likeCount: 5));
+    final saved = viewModel.stateOf(_post(liked: true, likeCount: 5));
+
+    // then
+    expect(othersLiked, (liked: true, likeCount: 6));
+    expect(saved, (liked: true, likeCount: 5));
+    viewModel.dispose();
+  });
 }
