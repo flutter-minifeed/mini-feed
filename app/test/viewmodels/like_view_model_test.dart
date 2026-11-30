@@ -118,8 +118,8 @@ void main() {
     expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
   });
 
-  testWidgets('오프라인에서 켬→끔으로 돌아오면 재연결 뒤 아무것도 보내지 않는다', (tester) async {
-    // given
+  testWidgets('오프라인에서 켬→끔으로 돌아오면 재연결 뒤 끈 상태 하나만 보낸다', (tester) async {
+    // given: 켠 요청이 연결 끊김으로 끝나 서버에 저장됐는지 모른다.
     final post = _post();
     viewModel.toggle(post);
     repository.replies.single.completeError(const OfflineException());
@@ -128,9 +128,11 @@ void main() {
     // when
     viewModel.toggle(post);
     await tester.pump(const Duration(seconds: 10));
+    repository.replies.last.complete((liked: false, likeCount: 3));
+    await tester.pump();
 
     // then
-    expect(repository.sent, [true]);
+    expect(repository.sent, [true, false]);
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
   });
 
@@ -151,6 +153,24 @@ void main() {
     expect(whileWaiting, (liked: true, likeCount: 4));
     expect(repository.sent, [true, true]);
     expect(failures, isEmpty);
+  });
+
+  testWidgets('시한을 넘긴 뒤 원래 상태로 돌아와도 재확인 때 마지막 상태를 보낸다', (tester) async {
+    // given: 켠 요청이 서버에 저장됐는지 모르는 채 끝난다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(TimeoutException('응답 없음'));
+    await tester.pump();
+
+    // when: 다시 보내기 전에 하트를 끈다.
+    viewModel.toggle(post);
+    await tester.pump(const Duration(seconds: 10));
+    repository.replies.last.complete((liked: false, likeCount: 3));
+    await tester.pump();
+
+    // then: 서버에 남았을 수 있는 좋아요를 지우도록 끈 상태를 보낸다.
+    expect(repository.sent, [true, false]);
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
   });
 
   test('서버가 거부하면 변경 전 상태와 개수로 되돌리고 알린다', () async {
