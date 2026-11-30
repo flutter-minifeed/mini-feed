@@ -295,14 +295,25 @@ class _FeedScreenState extends State<FeedScreen> {
 
   // 서버가 확정한 좋아요를 들고 있는 글에 넣는다. 다음에 서버에서 새로 읽으면 그 값으로 바뀐다(#18).
   void _applyLike(LikeUpdate update) {
+    _updatePost(
+      update.postId,
+      (post) => post.withLike(
+        likedByMe: update.state.liked,
+        likeCount: update.state.likeCount,
+      ),
+    );
+  }
+
+  // 상세에서 등록한 댓글의 서버 확정 개수를 같은 글 카드에 넣는다(#20).
+  void _applyCommentCount(String postId, int commentCount) {
+    if (!mounted) return;
+    _updatePost(postId, (post) => post.withCommentCount(commentCount));
+  }
+
+  // 들고 있는 글 중 [postId]인 글을 [change]로 바꾼다.
+  void _updatePost(String postId, Post Function(Post post) change) {
     List<Post> patch(List<Post> posts) => [
-      for (final post in posts)
-        post.id == update.postId
-            ? post.withLike(
-                likedByMe: update.state.liked,
-                likeCount: update.state.likeCount,
-              )
-            : post,
+      for (final post in posts) post.id == postId ? change(post) : post,
     ];
     final pending = _pendingPage;
     setState(() {
@@ -424,8 +435,11 @@ class _FeedScreenState extends State<FeedScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: RouteSettings(name: '/posts/${post.id}'),
-        builder: (_) =>
-            DetailScreen(postId: post.id, focusComment: focusComment),
+        builder: (_) => DetailScreen(
+          postId: post.id,
+          focusComment: focusComment,
+          onCommentCount: (count) => _applyCommentCount(post.id, count),
+        ),
       ),
     );
   }
