@@ -215,7 +215,7 @@ void main() {
 
     test('서버에 연결할 수 없으면 캐시에 남은 글 상세를 돌려준다', () async {
       // given
-      when(readOnServer).thenThrow(_firebaseError('unavailable'));
+      when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
       when(
         () => post.get(_cache),
       ).thenAnswer((_) async => _cachedSnapshot(cachedPost, reference: post));
@@ -230,7 +230,9 @@ void main() {
 
     test('서버가 시한 안에 답하지 않으면 캐시에 남은 글 상세를 돌려준다', () async {
       // given
-      when(readOnServer).thenThrow(_firebaseError('deadline-exceeded'));
+      when(
+        () => post.get(_server),
+      ).thenThrow(_firebaseError('deadline-exceeded'));
       when(
         () => post.get(_cache),
       ).thenAnswer((_) async => _cachedSnapshot(cachedPost, reference: post));
@@ -243,9 +245,30 @@ void main() {
       expect(result?.body, '캐시된 글');
     });
 
+    test('글을 서버에서 읽은 뒤 좋아요를 서버에서 읽지 못하면 캐시 좋아요로 표시한다', () async {
+      // given: 글은 서버에서 읽었지만 글·좋아요를 함께 읽는 사이 연결이 끊긴다.
+      final online = _Snapshot();
+      final metadata = _metadata(fromCache: false);
+      when(() => online.metadata).thenReturn(metadata);
+      when(() => online.exists).thenReturn(true);
+      when(() => online.data()).thenReturn(cachedPost);
+      when(() => online.id).thenReturn('test-post');
+      when(() => online.reference).thenReturn(post);
+      when(() => post.get(_server)).thenAnswer((_) async => online);
+      when(readOnServer).thenThrow(_firebaseError('unavailable'));
+      _cacheLike(_myLike(post), exists: true);
+
+      // when
+      final result = await repository.getPostById('test-post');
+
+      // then
+      expect(result?.body, '캐시된 글');
+      expect(result?.likedByMe, isTrue);
+    });
+
     test('서버와 캐시 모두에서 글을 읽지 못하면 없는 글이 아니라 오프라인으로 알린다', () async {
       // given
-      when(readOnServer).thenThrow(_firebaseError('unavailable'));
+      when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
       when(() => post.get(_cache)).thenThrow(_firebaseError('unavailable'));
 
       // when, then
@@ -258,7 +281,7 @@ void main() {
     test('캐시에서 읽은 글은 내 좋아요도 서버를 거치지 않고 캐시에서 읽어 표시한다', () async {
       // given
       final like = _myLike(post);
-      when(readOnServer).thenThrow(_firebaseError('unavailable'));
+      when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
       when(
         () => post.get(_cache),
       ).thenAnswer((_) async => _cachedSnapshot(cachedPost, reference: post));
@@ -275,7 +298,7 @@ void main() {
     test('캐시에 내 좋아요 문서가 없으면 글 상세를 누르지 않은 상태로 돌려준다', () async {
       // given
       final like = _myLike(post);
-      when(readOnServer).thenThrow(_firebaseError('unavailable'));
+      when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
       when(
         () => post.get(_cache),
       ).thenAnswer((_) async => _cachedSnapshot(cachedPost, reference: post));
@@ -292,7 +315,7 @@ void main() {
     test('서버 권한 오류는 캐시 값으로 바꾸지 않고 그대로 전달한다', () async {
       // given
       final error = _firebaseError('permission-denied');
-      when(readOnServer).thenThrow(error);
+      when(() => post.get(_server)).thenThrow(error);
 
       // when, then
       await expectLater(
