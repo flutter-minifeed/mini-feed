@@ -76,16 +76,19 @@ Future<({FakePostRepository posts, _FakeLikeRepository likes})> _pumpFeed(
   return (posts: posts, likes: likes);
 }
 
-// Figma대로 누른 상태는 배경으로만 구분해서, 화면 낭독기 정보(눌림 여부·개수)로 확인한다.
+// Figma대로 누른 상태는 배경으로만 구분해서, 하트에 붙인 화면 낭독기 정보(눌림 여부·개수)로 확인한다.
 void _expectHeart(
   WidgetTester tester, {
   required bool liked,
   required int count,
 }) {
-  expect(
-    tester.getSemantics(find.bySemanticsLabel('좋아요 $count개')),
-    containsSemantics(isToggled: liked),
+  final heart = tester.widget<Semantics>(
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics && widget.properties.label == '좋아요 $count개',
+    ),
   );
+  expect(heart.properties.toggled, liked);
 }
 
 void main() {
