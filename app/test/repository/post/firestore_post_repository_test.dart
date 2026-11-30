@@ -314,6 +314,43 @@ void main() {
       expect(result?.likedByMe, isTrue);
     });
 
+    test('서버에서 읽은 글은 연결이 끊긴 뒤에도 쓰도록 내 좋아요 문서를 일반 조회로 다시 읽는다', () async {
+      // given: 글과 내 좋아요를 서버에서 읽는다. 트랜잭션 조회는 캐시에 남지 않는다.
+      final like = _myLike(post);
+      final online = _Snapshot();
+      final metadata = _metadata(fromCache: false);
+      when(() => online.metadata).thenReturn(metadata);
+      when(() => online.exists).thenReturn(true);
+      when(() => online.reference).thenReturn(post);
+      when(() => post.get(_server)).thenAnswer((_) async => online);
+      when(readOnServer).thenAnswer(
+        (_) async => [
+          Post(
+            id: 'test-post',
+            author: const Author(
+              id: 'writer',
+              nickName: '밤산책 고양이',
+              colorIndex: 4,
+            ),
+            body: '서버 글',
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1000),
+            likeCount: 1,
+            commentCount: 0,
+            likedByMe: true,
+          ),
+        ],
+      );
+      when(() => like.get(_server)).thenAnswer((_) async => _Snapshot());
+
+      // when
+      final result = await repository.getPostById('test-post');
+      await Future<void>.delayed(Duration.zero);
+
+      // then
+      expect(result?.likedByMe, isTrue);
+      verify(() => like.get(_server)).called(1);
+    });
+
     test('서버와 캐시 모두에서 글을 읽지 못하면 없는 글이 아니라 오프라인으로 알린다', () async {
       // given
       when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
