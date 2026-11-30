@@ -90,15 +90,15 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     final LikeState? result;
     try {
       result = await _repository.setLike(postId, liked: change.desired);
-    } on OfflineException {
+    } catch (error) {
       if (_disposed) return;
       change.sending = false;
-      _scheduleRetry();
-      return;
-    } catch (_) {
-      if (_disposed) return;
-      change.sending = false;
-      _restore(change, LikeFailure.rejected);
+      // 연결이 없거나 시한을 넘긴 요청은 저장됐는지 모르므로 되돌리지 않고 다시 보낸다.
+      if (error is OfflineException || error is TimeoutException) {
+        _scheduleRetry();
+      } else {
+        _restore(change, LikeFailure.rejected);
+      }
       return;
     }
     if (_disposed) return;
@@ -112,7 +112,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     unawaited(_send(postId, change));
   }
 
-  // 연결이 없으면 일정 시간 뒤 아직 반영하지 못한 글을 다시 보낸다.
+  // 연결이 없거나 시한을 넘기면 일정 시간 뒤 아직 반영하지 못한 글을 다시 보낸다.
   // setLike는 원하는 상태를 맞추는 요청이라 같은 상태를 다시 보내도 개수는 한 번만 바뀐다.
   void _scheduleRetry() {
     if (_retry?.isActive ?? false) return;
