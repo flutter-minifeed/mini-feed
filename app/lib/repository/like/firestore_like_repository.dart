@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../offline_exception.dart';
@@ -21,6 +23,10 @@ class FirestoreLikeRepository implements LikeRepository {
       // 트랜잭션은 서버 연결이 필요하다. #15의 오프라인 계약대로 바꿔, 오프라인 좋아요
       // 전송(#19)이 Firestore 코드를 몰라도 실패 이유를 구분하게 한다.
       if (error.code == 'unavailable') throw const OfflineException();
+      // 시한 초과는 저장됐는지 모르는 상태라 거부와 구분한다(#14 addPost와 같은 계약).
+      if (error.code == 'deadline-exceeded') {
+        throw TimeoutException(error.message);
+      }
       rethrow;
     }
   }
