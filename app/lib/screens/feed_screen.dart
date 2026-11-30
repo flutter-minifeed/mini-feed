@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/like_scope.dart';
+import '../viewmodels/like_view_model.dart';
 import '../viewmodels/write_view_model.dart';
 import '../widgets/offline_banner.dart';
 import '../widgets/post_card.dart';
@@ -43,6 +45,10 @@ class _FeedScreenState extends State<FeedScreen> {
   bool _listFromCache = false;
   Timer? _offlineRetry;
   int _requestId = 0;
+  // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
+  LikeViewModel? _likes;
+  StreamSubscription<LikeUpdate>? _likeUpdates;
+  StreamSubscription<LikeFailureEvent>? _likeFailures;
 
   @override
   void initState() {
@@ -53,6 +59,14 @@ class _FeedScreenState extends State<FeedScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final likes = LikeScope.maybeOf(context);
+    if (likes != _likes) {
+      _likeUpdates?.cancel();
+      _likeFailures?.cancel();
+      _likes = likes;
+      _likeUpdates = likes?.updates.listen(_applyLike);
+      _likeFailures = likes?.failures.listen(_showLikeFailure);
+    }
     final repository = RepositoryScope.of(context).postRepository;
     if (repository != _repository) {
       _repository = repository;
@@ -86,7 +100,7 @@ class _FeedScreenState extends State<FeedScreen> {
     });
 
     try {
-      final page = await repository.getPostPage();
+      final page = await _guardRead(repository.getPostPage);
       final posts = page.posts;
       if (!mounted || requestId != _requestId) return;
 
@@ -236,7 +250,9 @@ class _FeedScreenState extends State<FeedScreen> {
     _offlineRetry?.cancel();
     setState(() => _loadingMore = true);
     try {
-      final page = await repository.getPostPage(after: cursor);
+      final page = await _guardRead(
+        () => repository.getPostPage(after: cursor),
+      );
       if (!mounted || requestId != _requestId) return;
       if (page.fromCache) {
         // 캐시로 만든 다음 페이지는 읽은 적 없는 중간 글이 빠질 수 있어 붙이지 않는다(#15).
@@ -270,6 +286,67 @@ class _FeedScreenState extends State<FeedScreen> {
       // 위에서 멈춘 재확인을 오프라인인 동안에는 다시 이어 간다.
       if (_offline) _scheduleOfflineRetry();
     }
+  }
+
+  // 보내는 중인 좋아요가 끝난 뒤 읽고, 읽는 동안 모든 화면의 하트를 막는다(#18).
+  // 그래야 확정 전에 시작한 조회가 확정한 좋아요를 누르기 전 값으로 덮지 않는다.
+  Future<T> _guardRead<T>(Future<T> Function() read) =>
+      _likes?.guardRead(read) ?? read();
+
+  // 서버가 확정한 좋아요를 들고 있는 글에 넣는다. 다음에 서버에서 새로 읽으면 그 값으로 바뀐다(#18).
+  void _applyLike(LikeUpdate update) {
+    List<Post> patch(List<Post> posts) => [
+      for (final post in posts)
+        post.id == update.postId
+            ? post.withLike(
+                likedByMe: update.state.liked,
+                likeCount: update.state.likeCount,
+              )
+            : post,
+    ];
+    final pending = _pendingPage;
+    setState(() {
+      _posts = patch(_posts);
+      // 새 글 칩을 눌러 나중에 붙일 페이지도 같은 글이 있으면 맞춰 둔다.
+      if (pending != null) {
+        _pendingPage = PostPage(
+          patch(pending.posts),
+          fromCache: pending.fromCache,
+        );
+      }
+    });
+  }
+
+  // 스낵바는 앱 전체가 같이 써서 상세에서 누른 좋아요의 실패도 이 안내로 뜬다.
+  // Figma 메시지 목록에 좋아요 실패 문구가 없어 게시·댓글 실패(M3·M4)와 같은 형식으로 띄운다.
+  // 삭제된 글은 #21에서 M12 안내로 바꾸기 전까지 다시 시도 없이 알리기만 한다.
+  void _showLikeFailure(LikeFailureEvent failure) {
+    if (!mounted) return;
+    final deleted = failure.reason == LikeFailure.deleted;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                deleted
+                    ? '삭제된 글이라 좋아요를 반영하지 못했어요.'
+                    : '좋아요를 반영하지 못했어요. 누르기 전 상태로 돌아갔어요.',
+              ),
+            ),
+          ],
+        ),
+        action: deleted
+            ? null
+            : SnackBarAction(
+                label: '다시 시도',
+                onPressed: () => _likes?.toggle(failure.post),
+              ),
+      ),
+    );
   }
 
   void _showNewPosts() {
@@ -355,6 +432,8 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   void dispose() {
+    _likeUpdates?.cancel();
+    _likeFailures?.cancel();
     _offlineRetry?.cancel();
     _scrollController.dispose();
     super.dispose();
@@ -492,13 +571,18 @@ class _FeedScreenState extends State<FeedScreen> {
             ? index - 1
             : index;
         final post = _posts[postIndex];
+        final likes = _likes;
         return PostCard(
           key: ValueKey(post.id),
-          post: post,
+          post: likes?.shown(post) ?? post,
           now: now,
           highlighted: postIndex < _highlightedPostCount,
           onOpen: () => _openDetail(post),
           onComments: () => _openDetail(post, focusComment: true),
+          // 어느 화면이든 글을 다시 읽는 동안에는 막는다(#18).
+          onLike: likes == null || likes.reading
+              ? null
+              : () => likes.toggle(post),
         );
       },
     );

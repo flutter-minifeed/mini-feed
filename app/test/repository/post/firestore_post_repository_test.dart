@@ -28,6 +28,8 @@ class _Likes extends Mock
 
 class _Metadata extends Mock implements SnapshotMetadata {}
 
+class _Transaction extends Mock implements Transaction {}
+
 class _Query extends Mock implements Query<Map<String, dynamic>> {}
 
 class _QuerySnapshot extends Mock
@@ -211,6 +213,52 @@ void main() {
       // then
       expect(result.posts.single.likedByMe, isTrue);
       expect(result.fromCache, isTrue);
+    });
+
+    test('다시 읽는 사이 삭제된 글은 목록에서 받은 값으로 남겨 페이지 길이를 유지한다', () async {
+      // given: 목록은 서버에서 받았지만 글·좋아요를 다시 읽을 때는 글이 지워졌다.
+      final byTime = _Query();
+      final ordered = _Query();
+      final limited = _Query();
+      final page = _QuerySnapshot();
+      final doc = _QueryDoc();
+      final metadata = _metadata(fromCache: false);
+      when(
+        () => posts.orderBy('createdAt', descending: true),
+      ).thenReturn(byTime);
+      when(
+        () => byTime.orderBy(any(), descending: any(named: 'descending')),
+      ).thenReturn(ordered);
+      when(() => ordered.limit(20)).thenReturn(limited);
+      when(() => limited.get(_server)).thenAnswer((_) async => page);
+      when(() => page.metadata).thenReturn(metadata);
+      when(() => page.docs).thenReturn([doc]);
+      when(() => doc.id).thenReturn('test-post');
+      when(() => doc.data()).thenReturn(cachedPost);
+      when(() => doc.reference).thenReturn(post);
+      final like = _myLike(post);
+      final gone = _Snapshot();
+      when(() => gone.exists).thenReturn(false);
+      final transaction = _Transaction();
+      when(
+        () => transaction.get<Map<String, dynamic>>(post),
+      ).thenAnswer((_) async => gone);
+      when(
+        () => transaction.get<Map<String, dynamic>>(like),
+      ).thenAnswer((_) async => gone);
+      when(readOnServer).thenAnswer((invocation) {
+        final read =
+            invocation.positionalArguments.first
+                as TransactionHandler<List<Post>>;
+        return read(transaction);
+      });
+
+      // when
+      final result = await repository.getPostPage();
+
+      // then
+      expect(result.posts.single.body, '캐시된 글');
+      expect(result.fromCache, isFalse);
     });
 
     test('서버에 연결할 수 없으면 캐시에 남은 글 상세를 돌려준다', () async {
