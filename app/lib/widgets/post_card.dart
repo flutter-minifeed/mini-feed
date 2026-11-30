@@ -14,6 +14,7 @@ class PostCard extends StatelessWidget {
     required this.now,
     this.onOpen,
     required this.onComments,
+    this.onLike,
     this.highlighted = false,
   });
 
@@ -24,6 +25,9 @@ class PostCard extends StatelessWidget {
   /// 본문을 눌렀을 때 할 일. null이면 본문을 눌러도 반응하지 않는다.
   final VoidCallback? onOpen;
   final VoidCallback onComments;
+
+  /// 하트를 눌렀을 때 할 일. null이면 하트를 누를 수 없다.
+  final VoidCallback? onLike;
 
   @override
   Widget build(BuildContext context) {
@@ -74,37 +78,41 @@ class PostCard extends StatelessWidget {
               child: Row(
                 spacing: 8,
                 children: [
+                  // 화면 낭독기에는 아이콘·숫자 대신 '좋아요 N개'를 읽고 누를 수 있게 한다.
                   Semantics(
+                    button: true,
+                    enabled: onLike != null,
+                    toggled: post.likedByMe,
                     label: '좋아요 ${post.likeCount}개',
-                    child: ExcludeSemantics(
-                      child: Container(
-                        height: 32,
+                    onTap: onLike,
+                    excludeSemantics: true,
+                    child: OutlinedButton.icon(
+                      key: ValueKey('like-${post.id}'),
+                      onPressed: onLike,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: post.likedByMe
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                        // 누를 수 없을 때도 누른 상태와 개수는 그대로 보여준다.
+                        disabledForegroundColor: colors.onSurfaceVariant,
+                        backgroundColor: post.likedByMe
+                            ? colors.surfaceContainerHigh
+                            : colors.surface,
+                        disabledBackgroundColor: post.likedByMe
+                            ? colors.surfaceContainerHigh
+                            : colors.surface,
+                        side: BorderSide(color: colors.outlineVariant),
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(0, 32),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: ShapeDecoration(
-                          color: post.likedByMe
-                              ? colors.surfaceContainerHigh
-                              : colors.surface,
-                          shape: StadiumBorder(
-                            side: BorderSide(color: colors.outlineVariant),
-                          ),
-                        ),
-                        child: Row(
-                          spacing: 6,
-                          children: [
-                            Icon(
-                              Icons.favorite_border,
-                              size: 20,
-                              color: colors.onSurfaceVariant,
-                            ),
-                            Text(
-                              '${post.likeCount}',
-                              style: text.labelMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: text.labelMedium,
                       ),
+                      icon: Icon(
+                        post.likedByMe ? Icons.favorite : Icons.favorite_border,
+                        size: 20,
+                      ),
+                      label: Text('${post.likeCount}'),
                     ),
                   ),
                   OutlinedButton.icon(
