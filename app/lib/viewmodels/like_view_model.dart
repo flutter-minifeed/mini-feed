@@ -83,9 +83,11 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   }
 
   // 같은 글의 요청은 하나씩 보낸다. 보내는 사이 다시 누르면 응답 뒤 그때의 마지막 상태만 보낸다.
-  // 켬→끔처럼 서버 상태로 돌아왔으면 보내지 않는다.
+  // 켬→끔처럼 서버 상태로 돌아왔으면 보내지 않는다. 다만 앞 요청이 저장됐는지 모르면
+  // 서버 상태도 모르는 것이라, 확정한 상태와 같아도 마지막 상태를 보낸다.
   Future<void> _send(String postId, _LikeChange change) async {
-    if (change.sending || change.desired == change.confirmed.liked) return;
+    if (change.sending) return;
+    if (!change.uncertain && change.desired == change.confirmed.liked) return;
     change.sending = true;
     final LikeState? result;
     try {
@@ -95,6 +97,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
       change.sending = false;
       // 연결이 없거나 시한을 넘긴 요청은 저장됐는지 모르므로 되돌리지 않고 다시 보낸다.
       if (error is OfflineException || error is TimeoutException) {
+        change.uncertain = true;
         _scheduleRetry();
       } else {
         _restore(change, LikeFailure.rejected);
@@ -108,6 +111,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
       return;
     }
     change.confirmed = result;
+    change.uncertain = false;
     notifyListeners();
     unawaited(_send(postId, change));
   }
@@ -126,6 +130,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   // 서버가 마지막으로 확정한 상태·개수로 되돌린다.
   void _restore(_LikeChange change, LikeFailure failure) {
     change.desired = change.confirmed.liked;
+    change.uncertain = false;
     notifyListeners();
     _failures.add(failure);
   }
@@ -151,8 +156,11 @@ class _LikeChange {
   bool desired;
   bool sending = false;
 
+  // 앞 요청이 연결 끊김·시한 초과로 끝나 서버에 저장됐는지 모른다.
+  bool uncertain = false;
+
   // 서버에 보내는 중이거나 아직 보내지 못한 변경이 있다.
-  bool get pending => sending || desired != confirmed.liked;
+  bool get pending => sending || uncertain || desired != confirmed.liked;
 
   // 서버 값이 어긋나 있어도(눌렀는데 0개) 개수가 0 아래로 보이지 않게 한다.
   LikeState get shown {
