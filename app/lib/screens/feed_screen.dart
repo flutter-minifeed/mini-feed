@@ -100,10 +100,7 @@ class _FeedScreenState extends State<FeedScreen> {
     });
 
     try {
-      // 보내는 중인 좋아요가 끝난 뒤 읽어야 확정한 좋아요를 누르기 전 값으로 덮지 않는다(#18).
-      await _likes?.whenIdle();
-      if (!mounted || requestId != _requestId) return;
-      final page = await repository.getPostPage();
+      final page = await _guardRead(repository.getPostPage);
       final posts = page.posts;
       if (!mounted || requestId != _requestId) return;
 
@@ -253,9 +250,9 @@ class _FeedScreenState extends State<FeedScreen> {
     _offlineRetry?.cancel();
     setState(() => _loadingMore = true);
     try {
-      await _likes?.whenIdle();
-      if (!mounted || requestId != _requestId) return;
-      final page = await repository.getPostPage(after: cursor);
+      final page = await _guardRead(
+        () => repository.getPostPage(after: cursor),
+      );
       if (!mounted || requestId != _requestId) return;
       if (page.fromCache) {
         // 캐시로 만든 다음 페이지는 읽은 적 없는 중간 글이 빠질 수 있어 붙이지 않는다(#15).
@@ -290,6 +287,11 @@ class _FeedScreenState extends State<FeedScreen> {
       if (_offline) _scheduleOfflineRetry();
     }
   }
+
+  // 보내는 중인 좋아요가 끝난 뒤 읽고, 읽는 동안 모든 화면의 하트를 막는다(#18).
+  // 그래야 확정 전에 시작한 조회가 확정한 좋아요를 누르기 전 값으로 덮지 않는다.
+  Future<T> _guardRead<T>(Future<T> Function() read) =>
+      _likes?.guardRead(read) ?? read();
 
   // 서버가 확정한 좋아요를 들고 있는 글에 넣는다. 다음에 서버에서 새로 읽으면 그 값으로 바뀐다(#18).
   void _applyLike(LikeUpdate update) {
@@ -577,9 +579,8 @@ class _FeedScreenState extends State<FeedScreen> {
           highlighted: postIndex < _highlightedPostCount,
           onOpen: () => _openDetail(post),
           onComments: () => _openDetail(post, focusComment: true),
-          // 목록을 다시 읽는 동안에는 막는다. 그 사이 확정된 좋아요를 읽기 전에 시작한
-          // 조회 결과가 덮을 수 있어서다(#18).
-          onLike: likes == null || _loading || _refreshing
+          // 어느 화면이든 글을 다시 읽는 동안에는 막는다(#18).
+          onLike: likes == null || likes.reading
               ? null
               : () => likes.toggle(post),
         );

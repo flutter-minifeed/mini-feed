@@ -64,7 +64,7 @@ class _DetailScreenState extends State<DetailScreen> {
   LikeViewModel? _likes;
   StreamSubscription<LikeUpdate>? _likeUpdates;
 
-  // 글을 다시 읽는 중인 횟수. 읽는 동안에는 하트를 막는다.
+  // 글을 다시 읽는 중인 횟수. 읽는 중에 확정된 좋아요는 그 읽기 결과가 반영하므로 따로 넣지 않는다.
   int _reading = 0;
 
   @override
@@ -130,11 +130,12 @@ class _DetailScreenState extends State<DetailScreen> {
     RepositoryScope repositories,
     bool Function() isLatest,
   ) async {
-    // 보내는 중인 좋아요가 끝난 뒤 읽어야 확정한 좋아요를 누르기 전 값으로 덮지 않는다(#18).
-    await _likes?.whenIdle();
+    // 보내는 중인 좋아요가 끝난 뒤 읽고, 읽는 동안 모든 화면의 하트를 막는다(#18).
+    Future<Post?> read() =>
+        repositories.postRepository.getPostById(widget.postId);
     final Post? post;
     try {
-      post = await repositories.postRepository.getPostById(widget.postId);
+      post = await (_likes?.guardRead(read) ?? read());
     } on OfflineException {
       // 캐시에도 없는 글이면 보여줄 본문이 없다. 안내를 띄우고 연결되면 다시 읽는다.
       if (isLatest()) {
@@ -276,7 +277,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       post: likes?.shown(data.post) ?? data.post,
                       now: now,
                       onComments: _focusCommentInput,
-                      onLike: likes == null || _reading > 0
+                      onLike: likes == null || likes.reading
                           ? null
                           : () => likes.toggle(data.post),
                     ),
