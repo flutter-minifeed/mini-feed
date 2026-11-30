@@ -47,6 +47,14 @@ abstract interface class LikeViewModel implements Listenable {
   void dispose();
 }
 
+/// 화면이 카드에 넘길 글. 보내는 중이면 누른 뒤 상태로 바꾼 사본을 돌려준다.
+extension LikeShownPost on LikeViewModel {
+  Post shown(Post post) {
+    final state = stateOf(post);
+    return post.withLike(likedByMe: state.liked, likeCount: state.likeCount);
+  }
+}
+
 class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   LikeViewModelImpl({required this._repository});
 
