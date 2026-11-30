@@ -4,189 +4,157 @@ import 'package:flutter/foundation.dart';
 
 import '../models/post.dart';
 import '../repository/like/like_repository.dart';
-import '../repository/offline_exception.dart';
 
-// #15 피드·상세가 오프라인일 때 서버 연결을 다시 확인하는 간격과 같다.
-const _retryInterval = Duration(seconds: 10);
+/// 서버가 확정한 한 게시글의 좋아요.
+typedef LikeUpdate = ({String postId, LikeState state});
 
-/// 좋아요를 서버에 반영하지 못하고 되돌린 이유. 화면은 이 값으로 안내 문구를 고른다.
+/// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 글과 이유.
+/// [post]는 누르기 전 글이라, 다시 시도할 때 그대로 [LikeViewModel.toggle]에 넘긴다.
+typedef LikeFailureEvent = ({Post post, LikeFailure reason});
+
+/// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 이유. 화면은 이 값으로 안내 문구를 고른다.
 enum LikeFailure {
-  /// 서버가 요청을 거부했다.
+  /// 서버가 요청을 거부했거나 저장하지 못했다.
   rejected,
 
   /// 보내는 사이 글이 삭제됐다.
   deleted,
 }
 
-/// 게시글별 좋아요를 화면에 먼저 반영하고, 마지막으로 원한 상태만 서버에 보낸다(#19).
+/// 피드·상세의 하트를 누르면 서버 응답 전에 바뀐 상태를 먼저 보여주고(#18),
+/// 저장하지 못하면 누르기 전 상태와 개수로 되돌린다.
 ///
-/// 피드와 상세가 같은 객체를 써야 상세를 닫아도 보내던 요청과 오프라인 동안 바꾼 상태가
-/// 이어진다. 그래서 앱 전체에서 하나만 만든다.
+/// 피드와 상세가 같은 객체를 써야 상세를 닫아도 보내던 요청의 결과가 피드에 반영된다.
+/// 그래서 앱 전체에서 하나만 만들어 [LikeScope]로 나눠 준다.
 abstract interface class LikeViewModel implements Listenable {
-  /// [post]를 그릴 때 쓸 좋아요 상태. 바꾼 적 없는 글은 [post]의 값을 그대로 돌려준다.
+  /// [post]를 그릴 때 쓸 좋아요 상태. 보내는 중이면 누른 뒤 상태를, 아니면 [post]의 값을 돌려준다.
   LikeState stateOf(Post post);
 
-  /// 하트를 누르면 부른다. 바뀐 상태는 서버 응답 전에 [stateOf]에 바로 반영된다.
+  /// 하트를 누르면 부른다. 같은 글을 보내는 중이거나 어느 화면이든 글을 다시 읽는 중이면
+  /// 누른 것을 무시한다.
   void toggle(Post post);
 
-  /// 화면이 서버에 글을 읽으러 가기 직전에 부른다. 받은 값을 [refresh]에 그대로 넘긴다.
-  int startRead();
+  /// 어느 화면이든 [guardRead]로 글을 다시 읽는 중이면 true. 화면은 그동안 하트를 막는다.
+  bool get reading;
 
-  /// 화면이 서버에서 새로 읽은 글을 넘긴다. 누른 적 있는 글 중 보낼 변경이 없는 글은
-  /// 이 값을 새 기준으로 쓴다. 누른 적 없는 글은 [stateOf]가 화면이 가진 글 값을 그대로
-  /// 쓰므로 기록하지 않는다. 화면 사이 글 값 동기화는 이 객체의 역할이 아니다.
+  /// 서버가 확정한 좋아요를 알린다. 화면은 들고 있는 글을 이 값으로 바꾼다.
   ///
-  /// 새로 읽은 값에는 다른 사용자의 좋아요까지 들어 있어서다. 피드·상세가 글을 읽는 시점이
-  /// 달라 값만 보고는 어느 쪽이 최신인지 알 수 없으므로, 캐시에서 읽은 글은 넘기지 않는다.
-  /// [readStartedAt]은 그 조회 전에 받은 [startRead] 값이다. 조회를 시작한 뒤 누르거나
-  /// 서버가 확정한 글은 조회 결과가 더 오래된 값이라 덮지 않는다.
-  /// 화면을 그리는 중이 아닐 때 부른다.
-  void refresh(Iterable<Post> posts, {required int readStartedAt});
+  /// 확정 값을 이 객체가 계속 들고 있지 않고 화면의 글에 넣는 이유는, 나중에 서버에서
+  /// 새로 읽은 글(다른 사용자의 좋아요 포함)이 그대로 화면에 보이게 하기 위해서다.
+  Stream<LikeUpdate> get updates;
 
-  /// 서버에 반영하지 못하고 서버가 확정한 상태로 되돌릴 때마다 알린다.
-  Stream<LikeFailure> get failures;
+  /// 서버에 반영하지 못하고 되돌릴 때마다 알린다.
+  Stream<LikeFailureEvent> get failures;
+
+  /// 화면이 글을 서버에서 다시 읽을 때 [read]를 이것으로 감싼다.
+  ///
+  /// 보내는 중인 좋아요가 모두 끝난 뒤 읽기를 시작하고, 읽는 동안에는 모든 화면의 하트를 막는다.
+  /// 그래서 읽기 전에 시작한 조회가 그 사이 확정한 좋아요를 누르기 전 값으로 덮지 않는다.
+  /// 피드가 읽는 동안 상세에서 누르는 경우도 같이 막는다.
+  Future<T> guardRead<T>(Future<T> Function() read);
 
   void dispose();
+}
+
+/// 화면이 카드에 넘길 글. 보내는 중이면 누른 뒤 상태로 바꾼 사본을 돌려준다.
+extension LikeShownPost on LikeViewModel {
+  Post shown(Post post) {
+    final state = stateOf(post);
+    return post.withLike(likedByMe: state.liked, likeCount: state.likeCount);
+  }
 }
 
 class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   LikeViewModelImpl({required this._repository});
 
   final LikeRepository _repository;
-  final _changes = <String, _LikeChange>{};
-  final _failures = StreamController<LikeFailure>.broadcast();
-  Timer? _retry;
+
+  // 보내는 중인 글과, 그동안 화면에 보여줄 누른 뒤 상태.
+  final _sending = <String, LikeState>{};
+
+  // 화면이 확정 값을 받는 즉시 글을 바꿔야, 보내는 중 표시가 사라지는 사이에
+  // 누르기 전 값이 한 프레임 보이지 않는다. 그래서 동기로 알린다.
+  final _updates = StreamController<LikeUpdate>.broadcast(sync: true);
+  final _failures = StreamController<LikeFailureEvent>.broadcast();
+  Completer<void>? _idle;
+  int _reads = 0;
   bool _disposed = false;
-  // 누르기·확정·조회 시작의 선후를 비교하는 순번.
-  int _clock = 0;
 
   @override
-  Stream<LikeFailure> get failures => _failures.stream;
+  Stream<LikeUpdate> get updates => _updates.stream;
 
   @override
-  LikeState stateOf(Post post) => _changes[post.id]?.shown ?? _stateIn(post);
+  Stream<LikeFailureEvent> get failures => _failures.stream;
 
   @override
-  void toggle(Post post) {
-    if (_disposed) return;
-    final change = _changes[post.id] ??= _LikeChange(_stateIn(post));
-    change.desired = !change.desired;
-    change.version = ++_clock;
-    notifyListeners();
-    // 연결이 없다고 확인한 동안에는 누를 때마다 보내지 않고 다음 재확인 때 한 번에 보낸다.
-    if (!(_retry?.isActive ?? false)) unawaited(_send(post.id, change));
-  }
+  LikeState stateOf(Post post) =>
+      _sending[post.id] ?? (liked: post.likedByMe, likeCount: post.likeCount);
 
   @override
-  int startRead() => ++_clock;
+  bool get reading => _reads > 0;
 
   @override
-  void refresh(Iterable<Post> posts, {required int readStartedAt}) {
-    if (_disposed) return;
-    var changed = false;
-    for (final post in posts) {
-      final change = _changes[post.id];
-      if (change == null || change.pending) continue;
-      if (readStartedAt < change.version) continue;
-      // 누른 적 있는 글은 화면마다 가진 글 값이 달라도 같은 상태가 보이도록,
-      // 변경 기록을 지우지 않고 기준값만 바꾼다.
-      change.confirmed = _stateIn(post);
-      change.desired = post.likedByMe;
-      change.version = readStartedAt;
-      changed = true;
+  Future<T> guardRead<T>(Future<T> Function() read) async {
+    // 화면을 그리는 중에 불려도 알림이 그 안에서 나가지 않게 한 번 넘긴다.
+    await Future<void>.value();
+    // 보내는 중인 좋아요가 없다고 확인한 순간 바로 읽기 표시를 올려, 그 사이 새로 누른
+    // 좋아요가 끼어들지 못하게 한다.
+    while (_sending.isNotEmpty) {
+      await (_idle ??= Completer<void>()).future;
     }
-    if (changed) notifyListeners();
+    _reads++;
+    if (!_disposed) notifyListeners();
+    try {
+      return await read();
+    } finally {
+      _reads--;
+      if (!_disposed) notifyListeners();
+    }
   }
 
-  // 같은 글의 요청은 하나씩 보낸다. 보내는 사이 다시 누르면 응답 뒤 그때의 마지막 상태만 보낸다.
-  // 켬→끔처럼 서버 상태로 돌아왔으면 보내지 않는다. 다만 앞 요청이 저장됐는지 모르면
-  // 서버 상태도 모르는 것이라, 확정한 상태와 같아도 마지막 상태를 보낸다.
-  Future<void> _send(String postId, _LikeChange change) async {
-    if (change.sending) return;
-    if (!change.uncertain && change.desired == change.confirmed.liked) return;
-    change.sending = true;
+  @override
+  Future<void> toggle(Post post) async {
+    if (_disposed || reading || _sending.containsKey(post.id)) return;
+    final liked = !post.likedByMe;
+    // 서버 값이 어긋나 있어도(눌렀는데 0개) 개수가 0 아래로 보이지 않게 한다.
+    final count = post.likeCount + (liked ? 1 : -1);
+    _sending[post.id] = (liked: liked, likeCount: count < 0 ? 0 : count);
+    notifyListeners();
+
     final LikeState? result;
     try {
-      result = await _repository.setLike(postId, liked: change.desired);
-    } catch (error) {
-      if (_disposed) return;
-      change.sending = false;
-      // 연결이 없거나 시한을 넘긴 요청은 저장됐는지 모르므로 되돌리지 않고 다시 보낸다.
-      if (error is OfflineException || error is TimeoutException) {
-        change.uncertain = true;
-        _scheduleRetry();
-      } else {
-        _restore(change, LikeFailure.rejected);
-      }
+      result = await _repository.setLike(post.id, liked: liked);
+    } catch (_) {
+      _finish(post, failure: LikeFailure.rejected);
       return;
     }
-    if (_disposed) return;
-    change.sending = false;
     if (result == null) {
-      _restore(change, LikeFailure.deleted);
+      _finish(post, failure: LikeFailure.deleted);
       return;
     }
-    change.confirmed = result;
-    change.uncertain = false;
-    change.version = ++_clock;
-    notifyListeners();
-    unawaited(_send(postId, change));
+    _finish(post, confirmed: result);
   }
 
-  // 연결이 없거나 시한을 넘기면 일정 시간 뒤 아직 반영하지 못한 글을 다시 보낸다.
-  // setLike는 원하는 상태를 맞추는 요청이라 같은 상태를 다시 보내도 개수는 한 번만 바뀐다.
-  void _scheduleRetry() {
-    if (_retry?.isActive ?? false) return;
-    _retry = Timer(_retryInterval, () {
-      for (final MapEntry(key: postId, value: change) in _changes.entries) {
-        unawaited(_send(postId, change));
-      }
-    });
-  }
-
-  // 서버가 마지막으로 확정한 상태·개수로 되돌린다.
-  void _restore(_LikeChange change, LikeFailure failure) {
-    change.desired = change.confirmed.liked;
-    change.uncertain = false;
-    change.version = ++_clock;
+  // 확정 값을 먼저 알려 화면의 글을 바꾼 뒤 보내는 중 표시를 지운다.
+  // 실패면 보내는 중 표시만 지워 화면이 가진 누르기 전 글로 돌아가게 한다.
+  void _finish(Post post, {LikeState? confirmed, LikeFailure? failure}) {
+    if (_disposed) return;
+    if (confirmed != null) _updates.add((postId: post.id, state: confirmed));
+    _sending.remove(post.id);
     notifyListeners();
-    _failures.add(failure);
+    if (failure != null) _failures.add((post: post, reason: failure));
+    if (_sending.isEmpty) {
+      _idle?.complete();
+      _idle = null;
+    }
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _retry?.cancel();
+    _idle?.complete();
+    _updates.close();
     _failures.close();
     super.dispose();
-  }
-}
-
-LikeState _stateIn(Post post) =>
-    (liked: post.likedByMe, likeCount: post.likeCount);
-
-// 한 게시글의 좋아요 변경. [confirmed]는 서버에서 알게 된 가장 최근 상태이고,
-// [desired]는 사용자가 마지막으로 원한 상태다.
-class _LikeChange {
-  _LikeChange(this.confirmed) : desired = confirmed.liked;
-
-  LikeState confirmed;
-  bool desired;
-  bool sending = false;
-
-  // 앞 요청이 연결 끊김·시한 초과로 끝나 서버에 저장됐는지 모른다.
-  bool uncertain = false;
-
-  // 마지막으로 누르거나 확정하거나 새 값을 받은 순번. 이보다 먼저 시작한 조회는 덮지 않는다.
-  int version = 0;
-
-  // 서버에 보내는 중이거나 아직 보내지 못한 변경이 있다.
-  bool get pending => sending || uncertain || desired != confirmed.liked;
-
-  // 서버 값이 어긋나 있어도(눌렀는데 0개) 개수가 0 아래로 보이지 않게 한다.
-  LikeState get shown {
-    if (desired == confirmed.liked) return confirmed;
-    final count = confirmed.likeCount + (desired ? 1 : -1);
-    return (liked: desired, likeCount: count < 0 ? 0 : count);
   }
 }

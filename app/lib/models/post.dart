@@ -26,4 +26,15 @@ class Post {
 
   /// 현재 사용자가 좋아요를 눌렀는지. 서버 공용 게시글 필드로 저장하지 않는다.
   final bool likedByMe;
+
+  /// 좋아요 여부와 개수만 바꾼 사본. 화면이 들고 있는 글에 서버가 확정한 좋아요를 반영할 때 쓴다.
+  Post withLike({required bool likedByMe, required int likeCount}) => Post(
+    id: id,
+    author: author,
+    body: body,
+    createdAt: createdAt,
+    likeCount: likeCount,
+    commentCount: commentCount,
+    likedByMe: likedByMe,
+  );
 }
