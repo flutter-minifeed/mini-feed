@@ -29,12 +29,17 @@ abstract interface class LikeViewModel implements Listenable {
   /// 하트를 누르면 부른다. 바뀐 상태는 서버 응답 전에 [stateOf]에 바로 반영된다.
   void toggle(Post post);
 
+  /// 화면이 서버에 글을 읽으러 가기 직전에 부른다. 받은 값을 [refresh]에 그대로 넘긴다.
+  int startRead();
+
   /// 화면이 서버에서 새로 읽은 글을 넘긴다. 보낼 변경이 없는 글은 이 값을 쓴다.
   ///
   /// 새로 읽은 값에는 다른 사용자의 좋아요까지 들어 있어서다. 피드·상세가 글을 읽는 시점이
   /// 달라 값만 보고는 어느 쪽이 최신인지 알 수 없으므로, 캐시에서 읽은 글은 넘기지 않는다.
+  /// [readStartedAt]은 그 조회 전에 받은 [startRead] 값이다. 조회를 시작한 뒤 누르거나
+  /// 서버가 확정한 글은 조회 결과가 더 오래된 값이라 덮지 않는다.
   /// 화면을 그리는 중이 아닐 때 부른다.
-  void refresh(Iterable<Post> posts);
+  void refresh(Iterable<Post> posts, {required int readStartedAt});
 
   /// 서버에 반영하지 못하고 서버가 확정한 상태로 되돌릴 때마다 알린다.
   Stream<LikeFailure> get failures;
@@ -50,6 +55,8 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   final _failures = StreamController<LikeFailure>.broadcast();
   Timer? _retry;
   bool _disposed = false;
+  // 누르기·확정·조회 시작의 선후를 비교하는 순번.
+  int _clock = 0;
 
   @override
   Stream<LikeFailure> get failures => _failures.stream;
@@ -62,21 +69,27 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     if (_disposed) return;
     final change = _changes[post.id] ??= _LikeChange(_stateIn(post));
     change.desired = !change.desired;
+    change.version = ++_clock;
     notifyListeners();
     // 연결이 없다고 확인한 동안에는 누를 때마다 보내지 않고 다음 재확인 때 한 번에 보낸다.
     if (!(_retry?.isActive ?? false)) unawaited(_send(post.id, change));
   }
 
   @override
-  void refresh(Iterable<Post> posts) {
+  int startRead() => ++_clock;
+
+  @override
+  void refresh(Iterable<Post> posts, {required int readStartedAt}) {
     if (_disposed) return;
     var changed = false;
     for (final post in posts) {
       final change = _changes[post.id];
       if (change == null || change.pending) continue;
+      if (readStartedAt < change.version) continue;
       // 다른 화면에 남은 이전 글도 이 값으로 보이도록 변경 기록을 지우지 않고 바꾼다.
       change.confirmed = _stateIn(post);
       change.desired = post.likedByMe;
+      change.version = readStartedAt;
       changed = true;
     }
     if (changed) notifyListeners();
@@ -112,6 +125,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     }
     change.confirmed = result;
     change.uncertain = false;
+    change.version = ++_clock;
     notifyListeners();
     unawaited(_send(postId, change));
   }
@@ -131,6 +145,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   void _restore(_LikeChange change, LikeFailure failure) {
     change.desired = change.confirmed.liked;
     change.uncertain = false;
+    change.version = ++_clock;
     notifyListeners();
     _failures.add(failure);
   }
@@ -158,6 +173,9 @@ class _LikeChange {
 
   // 앞 요청이 연결 끊김·시한 초과로 끝나 서버에 저장됐는지 모른다.
   bool uncertain = false;
+
+  // 마지막으로 누르거나 확정하거나 새 값을 받은 순번. 이보다 먼저 시작한 조회는 덮지 않는다.
+  int version = 0;
 
   // 서버에 보내는 중이거나 아직 보내지 못한 변경이 있다.
   bool get pending => sending || uncertain || desired != confirmed.liked;
