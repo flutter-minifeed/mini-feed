@@ -48,7 +48,7 @@ class _FeedScreenState extends State<FeedScreen> {
   // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
   StreamSubscription<LikeUpdate>? _likeUpdates;
-  StreamSubscription<LikeFailure>? _likeFailures;
+  StreamSubscription<LikeFailureEvent>? _likeFailures;
 
   @override
   void initState() {
@@ -316,14 +316,33 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   // 스낵바는 앱 전체가 같이 써서 상세에서 누른 좋아요의 실패도 이 안내로 뜬다.
-  void _showLikeFailure(LikeFailure failure) {
+  // Figma 메시지 목록에 좋아요 실패 문구가 없어 게시·댓글 실패(M3·M4)와 같은 형식으로 띄운다.
+  // 삭제된 글은 #21에서 M12 안내로 바꾸기 전까지 다시 시도 없이 알리기만 한다.
+  void _showLikeFailure(LikeFailureEvent failure) {
     if (!mounted) return;
+    final deleted = failure.reason == LikeFailure.deleted;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(switch (failure) {
-          LikeFailure.rejected => '좋아요를 반영하지 못했어요. 다시 시도해 주세요.',
-          LikeFailure.deleted => '삭제된 게시글이라 좋아요를 반영하지 못했어요.',
-        }),
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                deleted
+                    ? '삭제된 글이라 좋아요를 반영하지 못했어요.'
+                    : '좋아요를 반영하지 못했어요. 누르기 전 상태로 돌아갔어요.',
+              ),
+            ),
+          ],
+        ),
+        action: deleted
+            ? null
+            : SnackBarAction(
+                label: '다시 시도',
+                onPressed: () => _likes?.toggle(failure.post),
+              ),
       ),
     );
   }
