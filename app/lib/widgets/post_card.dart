@@ -90,10 +90,9 @@ class PostCard extends StatelessWidget {
                       key: ValueKey('like-${post.id}'),
                       onPressed: onLike,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: post.likedByMe
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
+                        // Figma(피드·상세)는 누른 상태를 배경으로만 구분하고 하트 모양과 색은 같다.
                         // 누를 수 없을 때도 누른 상태와 개수는 그대로 보여준다.
+                        foregroundColor: colors.onSurfaceVariant,
                         disabledForegroundColor: colors.onSurfaceVariant,
                         backgroundColor: post.likedByMe
                             ? colors.surfaceContainerHigh
@@ -108,10 +107,7 @@ class PostCard extends StatelessWidget {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         textStyle: text.labelMedium,
                       ),
-                      icon: Icon(
-                        post.likedByMe ? Icons.favorite : Icons.favorite_border,
-                        size: 20,
-                      ),
+                      icon: const Icon(Icons.favorite_border, size: 20),
                       label: Text('${post.likeCount}'),
                     ),
                   ),
