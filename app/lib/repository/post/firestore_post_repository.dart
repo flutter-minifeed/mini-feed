@@ -54,19 +54,30 @@ class FirestorePostRepository implements PostRepository {
   Future<Post?> getPostById(String id) async {
     final snapshot = await _serverOrCache(_posts.doc(id).get);
     if (!snapshot.exists) return null;
-    return _toPost(snapshot, likedByMe: await _isLikedByMe(snapshot.reference));
+    return _toPost(snapshot, likedByMe: await _isLikedByMe(snapshot));
   }
 
   // likedByMe는 공용 게시글 필드가 아니라 내 좋아요 문서가 있는지로 정한다(#18).
   // 규칙상 다른 사용자의 좋아요 문서는 읽을 수 없어서 글마다 내 문서만 확인한다.
+  // 글을 캐시에서 읽었다면 서버에 닿지 않는 상태라 좋아요도 바로 캐시에서 읽는다(#15).
+  // 캐시에 없는 좋아요 문서는 누르지 않은 것으로 보고, 글 조회 자체는 실패시키지 않는다.
   Future<bool> _isLikedByMe(
-    DocumentReference<Map<String, dynamic>> post,
+    DocumentSnapshot<Map<String, dynamic>> post,
   ) async {
-    final like = await post
-        .collection('likes')
-        .doc(currentUser.id)
-        .get(_server);
-    return like.exists;
+    final like = post.reference.collection('likes').doc(currentUser.id);
+    if (post.metadata.isFromCache) {
+      try {
+        return (await like.get(_cache)).exists;
+      } on FirebaseException catch (error) {
+        if (error.code != 'unavailable') rethrow;
+        return false;
+      }
+    }
+    try {
+      return (await _serverOrCache(like.get)).exists;
+    } on OfflineException {
+      return false;
+    }
   }
 
   // Future.wait는 넘긴 순서대로 결과를 돌려주므로 조회 순서가 유지된다.
@@ -75,8 +86,7 @@ class FirestorePostRepository implements PostRepository {
   ) {
     return Future.wait(
       docs.map(
-        (doc) async =>
-            _toPost(doc, likedByMe: await _isLikedByMe(doc.reference)),
+        (doc) async => _toPost(doc, likedByMe: await _isLikedByMe(doc)),
       ),
     );
   }
