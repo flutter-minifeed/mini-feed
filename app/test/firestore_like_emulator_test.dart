@@ -138,6 +138,38 @@ void main() {
     }
   });
 
+  test('좋아요를 바꾸는 동안 읽어도 하트와 개수는 같은 시점의 값이다', () async {
+    // given: 다른 사용자의 좋아요가 없는 글
+    const postId = 'fixture-38';
+
+    // when: 좋아요를 켜고 끄는 사이 피드와 상세를 계속 읽는다.
+    final reads = <({bool liked, int count})>[];
+    Future<void> toggle() async {
+      for (var i = 0; i < 5; i++) {
+        await a.likes.setLike(postId, liked: true);
+        await a.likes.setLike(postId, liked: false);
+      }
+    }
+
+    Future<void> read() async {
+      for (var i = 0; i < 10; i++) {
+        final post = i.isEven
+            ? await a.posts.getPostById(postId)
+            : (await a.posts.getPostPage()).posts.firstWhere(
+                (post) => post.id == postId,
+              );
+        reads.add((liked: post!.likedByMe, count: post.likeCount));
+      }
+    }
+
+    await Future.wait([toggle(), read()]);
+
+    // then: 내 좋아요만 있는 글이라 하트가 켜졌으면 1개, 꺼졌으면 0개다.
+    for (final post in reads) {
+      expect(post.count, post.liked ? 1 : 0);
+    }
+  });
+
   test('같은 요청 ID로 게시를 다시 보내면 그사이 누른 내 좋아요를 표시한다', () async {
     // given: 첫 요청은 저장됐지만 응답을 받지 못해 같은 요청 ID로 재시도하는 상황
     final saved = await a.posts.addPost('재시도 글', requestId: 'issue18-retry');
