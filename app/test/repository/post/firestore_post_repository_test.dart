@@ -23,6 +23,9 @@ class _PostRef extends Mock
 class _Snapshot extends Mock
     implements DocumentSnapshot<Map<String, dynamic>> {}
 
+class _Likes extends Mock
+    implements CollectionReference<Map<String, dynamic>> {}
+
 class _Metadata extends Mock implements SnapshotMetadata {}
 
 class _Query extends Mock implements Query<Map<String, dynamic>> {}
@@ -46,14 +49,31 @@ _Metadata _metadata({required bool fromCache}) {
 }
 
 // 캐시에서 읽은 문서 한 건. 저장소가 읽는 필드와 캐시 표시만 채운다.
-_Snapshot _cachedSnapshot(Map<String, dynamic> data) {
+_Snapshot _cachedSnapshot(Map<String, dynamic> data, {_PostRef? reference}) {
   final snapshot = _Snapshot();
   final metadata = _metadata(fromCache: true);
   when(() => snapshot.metadata).thenReturn(metadata);
   when(() => snapshot.exists).thenReturn(true);
   when(() => snapshot.data()).thenReturn(data);
   when(() => snapshot.id).thenReturn('test-post');
+  if (reference != null) when(() => snapshot.reference).thenReturn(reference);
   return snapshot;
+}
+
+// [post] 아래 현재 사용자(u)의 좋아요 문서 참조를 만든다(#18).
+_PostRef _myLike(_PostRef post) {
+  final likes = _Likes();
+  final like = _PostRef();
+  when(() => post.collection('likes')).thenReturn(likes);
+  when(() => likes.doc('u')).thenReturn(like);
+  return like;
+}
+
+// 캐시에 내 좋아요 문서가 있거나([exists]) 없다고 기록된 상태.
+void _cacheLike(_PostRef like, {required bool exists}) {
+  final snapshot = _Snapshot();
+  when(() => snapshot.exists).thenReturn(exists);
+  when(() => like.get(_cache)).thenAnswer((_) async => snapshot);
 }
 
 void main() {
@@ -144,6 +164,9 @@ void main() {
       when(() => page.docs).thenReturn([doc]);
       when(() => doc.id).thenReturn('test-post');
       when(() => doc.data()).thenReturn(cachedPost);
+      when(() => doc.metadata).thenReturn(metadata);
+      when(() => doc.reference).thenReturn(post);
+      _cacheLike(_myLike(post), exists: false);
 
       // when
       final result = await repository.getPostPage();
@@ -158,7 +181,8 @@ void main() {
       when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
       when(
         () => post.get(_cache),
-      ).thenAnswer((_) async => _cachedSnapshot(cachedPost));
+      ).thenAnswer((_) async => _cachedSnapshot(cachedPost, reference: post));
+      _cacheLike(_myLike(post), exists: false);
 
       // when
       final result = await repository.getPostById('test-post');
@@ -174,7 +198,8 @@ void main() {
       ).thenThrow(_firebaseError('deadline-exceeded'));
       when(
         () => post.get(_cache),
-      ).thenAnswer((_) async => _cachedSnapshot(cachedPost));
+      ).thenAnswer((_) async => _cachedSnapshot(cachedPost, reference: post));
+      _cacheLike(_myLike(post), exists: false);
 
       // when
       final result = await repository.getPostById('test-post');
@@ -193,6 +218,40 @@ void main() {
         repository.getPostById('test-post'),
         throwsA(isA<OfflineException>()),
       );
+    });
+
+    test('캐시에서 읽은 글은 내 좋아요도 서버를 거치지 않고 캐시에서 읽어 표시한다', () async {
+      // given
+      final like = _myLike(post);
+      when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
+      when(
+        () => post.get(_cache),
+      ).thenAnswer((_) async => _cachedSnapshot(cachedPost, reference: post));
+      _cacheLike(like, exists: true);
+
+      // when
+      final result = await repository.getPostById('test-post');
+
+      // then
+      expect(result?.likedByMe, isTrue);
+      verifyNever(() => like.get(_server));
+    });
+
+    test('캐시에 내 좋아요 문서가 없으면 글 상세를 누르지 않은 상태로 돌려준다', () async {
+      // given
+      final like = _myLike(post);
+      when(() => post.get(_server)).thenThrow(_firebaseError('unavailable'));
+      when(
+        () => post.get(_cache),
+      ).thenAnswer((_) async => _cachedSnapshot(cachedPost, reference: post));
+      when(() => like.get(_cache)).thenThrow(_firebaseError('unavailable'));
+
+      // when
+      final result = await repository.getPostById('test-post');
+
+      // then
+      expect(result?.body, '캐시된 글');
+      expect(result?.likedByMe, isFalse);
     });
 
     test('서버 권한 오류는 캐시 값으로 바꾸지 않고 그대로 전달한다', () async {
