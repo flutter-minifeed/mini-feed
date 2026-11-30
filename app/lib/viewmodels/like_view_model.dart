@@ -31,7 +31,8 @@ enum LikeFailure {
 /// 피드와 상세가 같은 객체를 써야 상세를 닫아도 보내던 요청의 결과가 피드에 반영된다.
 /// 그래서 앱 전체에서 하나만 만들어 [LikeScope]로 나눠 준다.
 abstract interface class LikeViewModel implements Listenable {
-  /// [post]를 그릴 때 쓸 좋아요 상태. 보내는 중이면 누른 뒤 상태를, 아니면 [post]의 값을 돌려준다.
+  /// [post]를 그릴 때 쓸 좋아요 상태. 보내는 중이면 누른 뒤 상태를, 연결을 기다리는 중이면
+  /// [post]에 마지막으로 원한 상태를 얹은 값을, 아니면 [post]의 값을 돌려준다.
   LikeState stateOf(Post post);
 
   /// 하트를 누르면 부른다. 같은 글을 보내는 중이거나 어느 화면이든 글을 다시 읽는 중이면
@@ -80,6 +81,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   final _sending = <String, LikeState>{};
 
   // 연결이 없어 보내지 못하고 기다리는 글(#19). 누르기 전 글과 마지막으로 원한 상태.
+  // 누르기 전 글은 다시 보내거나 실패를 알릴 때만 쓰고, 화면 표시는 화면이 넘긴 글을 기준으로 한다.
   final _waiting = <String, ({Post post, bool liked})>{};
   Timer? _retry;
 
@@ -99,11 +101,14 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
 
   @override
   LikeState stateOf(Post post) {
+    // 기다리는 동안 화면이 글을 새로 읽었으면 그 값(다른 사용자의 좋아요, 저장됐을 수도 있는
+    // 앞 요청)에 마지막으로 원한 상태를 얹는다. 누르기 전 글을 기준으로 하면 다시 보낼 때까지
+    // 새로 읽은 개수가 가려진다.
     final waiting = _waiting[post.id];
     return _sending[post.id] ??
         (waiting == null
             ? (liked: post.likedByMe, likeCount: post.likeCount)
-            : _shown(waiting.post, liked: waiting.liked));
+            : _shown(post, liked: waiting.liked));
   }
 
   // 누르기 전 글에서 [liked]로 바꿨을 때 보여줄 상태. 서버 값이 어긋나 있어도(눌렀는데 0개)
