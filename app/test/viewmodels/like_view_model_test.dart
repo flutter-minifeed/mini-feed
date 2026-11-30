@@ -37,7 +37,7 @@ void main() {
   late _FakeLikeRepository repository;
   late LikeViewModelImpl viewModel;
   late List<LikeUpdate> updates;
-  late List<LikeFailure> failures;
+  late List<LikeFailureEvent> failures;
 
   setUp(() {
     repository = _FakeLikeRepository();
@@ -99,7 +99,7 @@ void main() {
 
     // then
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
-    expect(failures, [LikeFailure.rejected]);
+    expect(failures, [(post: post, reason: LikeFailure.rejected)]);
     expect(updates, isEmpty);
   });
 
@@ -114,7 +114,7 @@ void main() {
 
     // then
     expect(viewModel.stateOf(post), (liked: true, likeCount: 1));
-    expect(failures, [LikeFailure.deleted]);
+    expect(failures, [(post: post, reason: LikeFailure.deleted)]);
   });
 
   test('보내는 중인 좋아요가 끝나야 다시 읽기를 시작할 수 있다', () async {
