@@ -44,9 +44,13 @@ class _OfflinePostRepository extends FakePostRepository {
 
   // 실제 저장소처럼 서버 연결이 없으면 게시가 실패한다.
   @override
-  Future<Post> addPost(String body, {String? requestId}) async {
+  Future<Post> addPost(
+    String body, {
+    String? requestId,
+    List<String> tags = const [],
+  }) async {
     if (offline) throw StateError('unavailable');
-    return super.addPost(body, requestId: requestId);
+    return super.addPost(body, requestId: requestId, tags: tags);
   }
 
   @override
@@ -352,14 +356,15 @@ void main() {
     // when: 글쓰기를 열어 게시한다
     await tester.tap(find.byTooltip('글쓰기'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '연결 없이 쓴 글');
+    final bodyField = find.byKey(const ValueKey('post-body'));
+    await tester.enterText(bodyField, '연결 없이 쓴 글');
     await tester.pump();
     await tester.tap(find.text('게시'));
     await tester.pumpAndSettle();
 
     // then
     expect(find.text('올리지 못했어요. 입력한 글은 그대로 있어요.'), findsOneWidget);
-    final field = tester.widget<TextField>(find.byType(TextField));
+    final field = tester.widget<TextField>(bodyField);
     expect(field.controller!.text, '연결 없이 쓴 글');
     expect(tester.takeException(), isNull);
   });
