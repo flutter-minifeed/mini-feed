@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:minifeed/ai/live_topic_analysis.dart';
-import 'package:minifeed/ai/topic_analyzer.dart';
+import 'package:minifeed/ai/topic_analysis.dart';
+import 'package:minifeed/ai/topic_worker.dart';
 import 'package:minifeed/models/compose_tag.dart';
 import 'package:minifeed/widgets/compose_tag_editor.dart';
 import 'package:minifeed/viewmodels/write_view_model.dart';
@@ -12,11 +13,11 @@ class WriteScreen extends StatefulWidget {
   const WriteScreen({
     super.key,
     required this.viewModel,
-    this.loadAnalyzer = TopicAnalyzer.load,
+    this.startWorker = startTopicWorker,
   });
 
   final WriteViewModel viewModel;
-  final Future<TopicAnalyzer> Function() loadAnalyzer;
+  final StartTopicWorker startWorker;
 
   @override
   State<WriteScreen> createState() => _WriteScreenState();
@@ -267,7 +268,7 @@ class _WriteScreenState extends State<WriteScreen> {
                     input: _body,
                     keyboardVisible:
                         MediaQuery.viewInsetsOf(context).bottom > 0,
-                    loadAnalyzer: widget.loadAnalyzer,
+                    startWorker: widget.startWorker,
                     selected: _selection.names,
                     onSelected: _isSaving
                         ? null

@@ -2,178 +2,175 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minifeed/ai/topic_analysis_controller.dart';
-import 'package:minifeed/ai/topic_analyzer.dart';
+
+import '../helpers/controlled_topic_worker.dart';
 
 const _result = (
-  candidates: ['일상'],
-  scores: [(label: '일상', value: 0.7)],
+  candidates: ['공부'],
+  scores: [(label: '공부', value: 0.9)],
   threshold: 0.3,
 );
 
-class _Analyzer implements TopicAnalyzer {
-  final inputs = <String>[];
-  final replies = <Completer<TopicAnalysis>>[];
-  var closes = 0;
-
-  @override
-  Future<TopicAnalysis> analyze(String input) {
-    inputs.add(input);
-    replies.add(Completer<TopicAnalysis>());
-    return replies.last.future;
+Future<void> _status(
+  TopicAnalysisController controller,
+  TopicAnalysisStatus status,
+) {
+  if (controller.status == status) return Future.value();
+  final done = Completer<void>();
+  void changed() {
+    if (controller.status == status) {
+      controller.removeListener(changed);
+      done.complete();
+    }
   }
 
-  @override
-  void close() => closes++;
+  controller.addListener(changed);
+  return done.future;
 }
 
 void main() {
-  late _Analyzer model;
-  late TopicAnalysisController controller;
-  late int loads;
-
-  setUp(() {
-    model = _Analyzer();
-    loads = 0;
-    controller = TopicAnalysisController(
-      loadAnalyzer: () async {
-        loads++;
-        return model;
+  test('완료 입력을 수정했다가 복원하고 키보드를 다시 닫으면 결과를 재사용한다', () async {
+    // given
+    final worker = ControlledTopicWorker();
+    var starts = 0;
+    final controller = TopicAnalysisController(
+      startWorker: (events) {
+        starts++;
+        return worker.start(events);
       },
     );
-  });
-
-  testWidgets('수정한 본문을 마지막 분석 입력으로 되돌리면 같은 결과를 재사용한다', (tester) async {
-    // given
-    controller.updateInput('여행', keyboardVisible: false);
-    await tester.pump();
-    model.replies.single.complete(_result);
-    await tester.pump();
+    controller.updateInput('시험 공부', keyboardVisible: true);
+    expect(starts, 0);
+    controller.updateInput('시험 공부', keyboardVisible: false);
+    worker.complete(await worker.nextRequest(), _result);
+    await _status(controller, TopicAnalysisStatus.ready);
 
     // when
-    controller.updateInput('여행지', keyboardVisible: true);
-    expect(controller.result, isNull);
-    controller.updateInput('여행', keyboardVisible: true);
-    controller.updateInput('여행', keyboardVisible: false);
-    await tester.pump();
-
-    // then
-    expect(model.inputs, ['여행']);
-    expect(controller.result, _result);
+    controller.updateInput('시험 공부 수정', keyboardVisible: true);
+    controller.updateInput('시험 공부', keyboardVisible: true);
+    controller.updateInput('시험 공부', keyboardVisible: false);
     controller.dispose();
-  });
-
-  testWidgets('입력 중에는 대기하고 키보드를 다시 닫아도 같은 입력은 한 번만 분석한다', (tester) async {
-    // given
-    controller.updateInput('오늘', keyboardVisible: true);
-    await tester.pump();
-    expect(loads, 0);
-
-    // when
-    controller.updateInput('오늘', keyboardVisible: false);
-    await tester.pump();
-    model.replies.single.complete(_result);
-    await tester.pump();
-    controller.updateInput('오늘', keyboardVisible: true);
-    controller.updateInput('오늘', keyboardVisible: false);
-    await tester.pump();
+    await controller.shutdownComplete;
 
     // then
-    expect(model.inputs, ['오늘']);
+    expect(starts, 1);
+    expect(worker.received, hasLength(1));
     expect(controller.result, _result);
-    controller.dispose();
-    expect(model.closes, 1);
   });
 
-  testWidgets('분석 중 수정하면 같은 모델로 새 입력을 분석하고 뒤늦은 이전 결과를 버린다', (tester) async {
+  test('빈 입력으로 바꾸면 대기 요청과 이전 추천을 지운다', () async {
     // given
-    controller.updateInput('처음', keyboardVisible: false);
-    await tester.pump();
-    controller.updateInput('수정', keyboardVisible: true);
-    expect(controller.result, isNull);
-    expect(controller.status, TopicAnalysisStatus.idle);
+    final worker = ControlledTopicWorker();
+    final controller = TopicAnalysisController(startWorker: worker.start);
+    controller.updateInput('시험', keyboardVisible: false);
+    final first = await worker.nextRequest();
+    controller.updateInput('시험 공부', keyboardVisible: false);
 
     // when
-    controller.updateInput('수정', keyboardVisible: false);
-    await tester.pump();
-    model.replies.last.complete(_result);
-    await tester.pump();
-    model.replies.first.completeError(StateError('이전 요청 실패'));
-    await tester.pump();
-
-    // then
-    expect(loads, 1);
-    expect(model.inputs, ['처음', '수정']);
-    expect(controller.status, TopicAnalysisStatus.ready);
-    expect(controller.result, _result);
     controller.updateInput('  ', keyboardVisible: false);
+    worker.complete(first, _result);
+    controller.dispose();
+    await controller.shutdownComplete;
+
+    // then
+    expect(worker.received, hasLength(1));
     expect(controller.result, isNull);
     expect(controller.status, TopicAnalysisStatus.idle);
-    controller.dispose();
   });
 
-  testWidgets('5초가 지나면 늦은 결과를 무시하고 닫힌 상태의 입력 변경도 분석한다', (tester) async {
+  test('실행 중 요청이 시간 초과되어도 늦은 결과를 버리고 새 입력을 실행한다', () async {
     // given
-    controller.updateInput('게임', keyboardVisible: false);
-    await tester.pump();
+    final worker = ControlledTopicWorker();
+    final controller = TopicAnalysisController(
+      startWorker: worker.start,
+      timeout: const Duration(milliseconds: 20),
+    );
+    controller.updateInput('A', keyboardVisible: false);
+    final first = await worker.nextRequest();
+    await _status(controller, TopicAnalysisStatus.timedOut);
 
     // when
-    await tester.pump(const Duration(seconds: 5));
-    model.replies.first.complete(_result);
-    await tester.pump();
+    controller.updateInput('C', keyboardVisible: false);
+    worker.complete(first, _result);
+    final latest = await worker.nextRequest();
+    final previousVisible = controller.result;
+    worker.complete(latest, _result);
+    await _status(controller, TopicAnalysisStatus.ready);
 
     // then
-    expect(controller.status, TopicAnalysisStatus.timedOut);
-    expect(controller.result, isNull);
-    controller.updateInput('게임 여행', keyboardVisible: false);
-    await tester.pump();
-    expect(model.inputs, ['게임', '게임 여행']);
-    model.replies.last.completeError(StateError('추론 실패'));
-    await tester.pump();
-    expect(controller.status, TopicAnalysisStatus.failed);
+    expect(previousVisible, isNull);
+    expect(latest.input, 'C');
+    expect(controller.result, _result);
     controller.dispose();
+    await controller.shutdownComplete;
   });
 
-  testWidgets('모델 준비 실패 후 입력을 바꾸면 다시 로드하고 화면 종료 뒤 결과를 버린다', (tester) async {
+  test('모델 준비가 실패한 뒤 입력을 바꾸면 다시 준비한다', () async {
     // given
+    final worker = ControlledTopicWorker();
     var attempts = 0;
-    final retry = TopicAnalysisController(
-      loadAnalyzer: () async {
+    final controller = TopicAnalysisController(
+      startWorker: (events) async {
         if (++attempts == 1) throw StateError('로드 실패');
-        return model;
+        await worker.start(events);
       },
     );
-    retry.updateInput('처음', keyboardVisible: false);
-    await tester.pump();
-    expect(retry.status, TopicAnalysisStatus.failed);
+    controller.updateInput('A', keyboardVisible: false);
+    await _status(controller, TopicAnalysisStatus.failed);
 
     // when
-    retry.updateInput('다음', keyboardVisible: false);
-    await tester.pump();
-    retry.dispose();
-    model.replies.single.complete(_result);
-    await tester.pump(const Duration(seconds: 6));
+    controller.updateInput('B', keyboardVisible: false);
+    worker.complete(await worker.nextRequest(), _result);
+    await _status(controller, TopicAnalysisStatus.ready);
 
     // then
-    expect(model.inputs, ['다음']);
-    expect(model.closes, 1);
-    expect(retry.result, isNull);
+    expect(attempts, 2);
+    expect(controller.result, _result);
     controller.dispose();
+    await controller.shutdownComplete;
   });
 
-  testWidgets('화면을 닫은 뒤 로드가 끝나면 추론 없이 모델을 한 번 해제한다', (tester) async {
+  test('화면 종료 시 대기 입력을 제거하고 진행 중 추론 종료 후 정리를 완료한다', () async {
     // given
-    final loading = Completer<TopicAnalyzer>();
-    final pending = TopicAnalysisController(loadAnalyzer: () => loading.future);
-    pending.updateInput('게임', keyboardVisible: false);
+    final worker = ControlledTopicWorker();
+    final controller = TopicAnalysisController(startWorker: worker.start);
+    controller.updateInput('A', keyboardVisible: false);
+    final first = await worker.nextRequest();
+    controller.updateInput('B', keyboardVisible: false);
+    var notifications = 0;
+    controller.addListener(() => notifications++);
 
     // when
-    pending.dispose();
-    loading.complete(model);
-    await tester.pump(const Duration(seconds: 6));
+    controller.dispose();
+    worker.complete(first, _result);
+    await controller.shutdownComplete;
 
     // then
-    expect(model.inputs, isEmpty);
-    expect(model.closes, 1);
+    expect(worker.received.map((request) => request.input), ['A']);
+    expect(worker.stopped.isCompleted, isTrue);
+    expect(controller.result, isNull);
+    expect(notifications, 0);
+  });
+
+  test('화면 종료 뒤 모델 준비가 끝나면 추론 없이 종료한다', () async {
+    // given
+    final worker = ControlledTopicWorker();
+    final loading = Completer<void>();
+    final controller = TopicAnalysisController(
+      startWorker: (events) async {
+        await loading.future;
+        await worker.start(events);
+      },
+    );
+    controller.updateInput('A', keyboardVisible: false);
+
+    // when
     controller.dispose();
+    loading.complete();
+    await controller.shutdownComplete;
+
+    // then
+    expect(worker.received, isEmpty);
+    expect(worker.stopped.isCompleted, isTrue);
   });
 }

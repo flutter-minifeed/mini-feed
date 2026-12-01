@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:minifeed/ai/topic_analyzer.dart';
+import 'package:minifeed/ai/topic_analysis_controller.dart';
 import 'package:minifeed/ai/topic_model.dart';
 import 'package:minifeed/ai/topic_tagger.dart';
 
@@ -16,12 +16,20 @@ void main() {
     final fixture = _readPythonFixture();
     final dictionary = await _loadDictionary();
     final clock = Stopwatch()..start();
-    final analyzer = await TopicAnalyzer.load();
-    addTearDown(analyzer.close);
+    final controller = TopicAnalysisController();
+    addTearDown(() async {
+      controller.dispose();
+      await controller.shutdownComplete;
+    });
 
     for (final example in fixture.cases) {
       // when
-      final result = await analyzer.analyze(example['body'] as String);
+      controller.updateInput(example['body'] as String, keyboardVisible: false);
+      while (controller.status == TopicAnalysisStatus.analyzing) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(controller.status, TopicAnalysisStatus.ready);
+      final result = controller.result!;
       debugPrint('기기 내 주제 분석 ${clock.elapsedMilliseconds}ms');
 
       // then

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:minifeed/ai/topic_analysis_controller.dart';
-import 'package:minifeed/ai/topic_analyzer.dart';
+import 'package:minifeed/ai/topic_analysis.dart';
 import 'package:minifeed/ai/topic_scores.dart';
 import 'package:minifeed/widgets/compose_tag_editor.dart';
 
@@ -11,7 +11,7 @@ class LiveTopicAnalysis extends StatefulWidget {
     required this.keyboardVisible,
     required this.selected,
     required this.onSelected,
-    required this.loadAnalyzer,
+    required this.startWorker,
   });
 
   /// #64는 이 인자에 본문과 확정된 직접 입력 태그를 조합한다.
@@ -20,7 +20,7 @@ class LiveTopicAnalysis extends StatefulWidget {
   final bool keyboardVisible;
   final List<String> selected;
   final ValueChanged<String>? onSelected;
-  final Future<TopicAnalyzer> Function() loadAnalyzer;
+  final StartTopicWorker startWorker;
 
   @override
   State<LiveTopicAnalysis> createState() => _LiveTopicAnalysisState();
@@ -28,7 +28,7 @@ class LiveTopicAnalysis extends StatefulWidget {
 
 class _LiveTopicAnalysisState extends State<LiveTopicAnalysis> {
   late final _analysis = TopicAnalysisController(
-    loadAnalyzer: widget.loadAnalyzer,
+    startWorker: widget.startWorker,
   );
   bool _expanded = true;
 
