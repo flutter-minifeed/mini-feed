@@ -81,11 +81,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // when: 연결을 끊고 상세에서 하트를 누른 뒤 바로 피드로 나온다.
+    final myLike44 = 'posts/fixture-44/likes/${reader.author.id}';
     await connection.cut();
-    final body44 = find.byKey(const ValueKey('body-fixture-44'));
-    await tester.ensureVisible(body44);
-    await _settle(tester);
-    await tester.tap(body44);
+    await _showOnScreen(tester, 'body-fixture-44');
+    await tester.tap(find.byKey(const ValueKey('body-fixture-44')));
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('like-fixture-44')));
     await _settle(tester);
@@ -94,35 +93,29 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await _settle(tester);
 
-    // then: 피드에서도 누른 상태로 기다린다.
+    // then: 피드에서도 누른 상태로 기다리고, 서버에는 아직 보내지 않았다.
     expect(_heart('fixture-44', Icons.favorite), findsOneWidget);
     expect(_count('fixture-44', '1'), findsOneWidget);
+    expect(await _document(myLike44), isNull);
     await binding.takeScreenshot('02_feed_waiting_after_leave');
 
     // when: 기다리는 사이 글이 삭제되고 연결이 돌아온다.
-    await _emulator(
-      'DELETE',
-      '/v1/projects/$_project/databases/(default)/documents/posts/fixture-44',
-    );
+    await _emulator('DELETE', _documentPath('posts/fixture-44'));
     await connection.restore();
     await _waitFor(tester, find.text(_deleted));
 
-    // then: 누르기 전 상태로 돌아가며 삭제를 알린다.
+    // then: 누르기 전 상태로 돌아가며 삭제를 알리고, 지운 글에 좋아요를 남기지 않는다.
     expect(find.text(_deleted), findsOneWidget);
     expect(_heart('fixture-44', Icons.favorite_border), findsOneWidget);
     expect(_count('fixture-44', '0'), findsOneWidget);
+    expect(await _document(myLike44), isNull);
     await binding.takeScreenshot('03_deleted_restored');
     debugPrint('[#19] leave detail -> post deleted -> restored');
 
     // when: 연결을 끊고 다른 글의 하트를 누른다.
     await connection.cut();
-    final like45 = find.byKey(const ValueKey('like-fixture-45'));
-    // 앞에서 44번 글을 맨 위로 올려서, 45번 글은 화면 밖에 미리 그려 둔 영역에 있다.
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('like-fixture-45'), skipOffstage: false),
-    );
-    await _settle(tester);
-    await tester.tap(like45);
+    await _showOnScreen(tester, 'like-fixture-45');
+    await tester.tap(find.byKey(const ValueKey('like-fixture-45')));
     await _settle(tester);
 
     // then: 되돌아가지 않고 누른 상태로 기다린다.
@@ -134,17 +127,22 @@ void main() {
     await _emulator('PUT', '/emulator/v1/projects/$_project:securityRules', {
       'rules': {
         'files': [
-          {'name': 'firestore.rules', 'content': _denyWrites},
+          {'content': _denyWrites},
         ],
       },
     });
     await connection.restore();
     await _waitFor(tester, find.text(_rejected));
 
-    // then: 누르기 전 상태와 개수로 돌아가고 알린다.
+    // then: 누르기 전 상태와 개수로 돌아가 알리고, 서버 기록과 화면이 같다.
     expect(find.text(_rejected), findsOneWidget);
     expect(_heart('fixture-45', Icons.favorite_border), findsOneWidget);
     expect(_count('fixture-45', '0'), findsOneWidget);
+    expect(_likeCountOf(await _document('posts/fixture-45')), 0);
+    expect(
+      await _document('posts/fixture-45/likes/${reader.author.id}'),
+      isNull,
+    );
     await binding.takeScreenshot('05_rejected_restored');
     debugPrint('[#19] rules deny resend -> restored with notice');
   }, timeout: const Timeout(Duration(minutes: 3)));
@@ -192,8 +190,34 @@ Finder _count(String postId, String count) => find.descendant(
   matching: find.text(count),
 );
 
+// 이미 보이면 스크롤하지 않는다. 다른 글이 화면 밖으로 밀려나지 않게 한다.
+Future<void> _showOnScreen(WidgetTester tester, String key) async {
+  await Scrollable.ensureVisible(
+    tester.element(find.byKey(ValueKey(key), skipOffstage: false)),
+    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+  );
+  await _settle(tester);
+}
+
+String _documentPath(String path) =>
+    '/v1/projects/$_project/databases/(default)/documents/$path';
+
+// 화면과 대조할 서버 기록. 문서가 없으면 null이다.
+Future<Map<String, Object?>?> _document(String path) =>
+    _emulator('GET', _documentPath(path));
+
+int _likeCountOf(Map<String, Object?>? document) {
+  final fields = document!['fields']! as Map<String, Object?>;
+  final likeCount = fields['likeCount']! as Map<String, Object?>;
+  return int.parse(likeCount['integerValue']! as String);
+}
+
 // owner 토큰은 에뮬레이터에서만 규칙을 건너뛴다.
-Future<void> _emulator(String method, String path, [Object? body]) async {
+Future<Map<String, Object?>?> _emulator(
+  String method,
+  String path, [
+  Object? body,
+]) async {
   final client = HttpClient();
   try {
     final request = await client.openUrl(
@@ -207,9 +231,13 @@ Future<void> _emulator(String method, String path, [Object? body]) async {
     }
     final response = await request.close();
     final text = await response.transform(utf8.decoder).join();
+    if (method == 'GET' && response.statusCode == HttpStatus.notFound) {
+      return null;
+    }
     if (response.statusCode >= 300) {
       throw StateError('$method $path -> ${response.statusCode} $text');
     }
+    return text.isEmpty ? const {} : jsonDecode(text) as Map<String, Object?>;
   } finally {
     client.close();
   }
