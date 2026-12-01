@@ -81,7 +81,7 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
   final _pending = <String, _Request>{};
   // 글마다 마지막으로 보낸 시도. 이 시도만 보내는 중 상태와 실패 안내를 정한다.
   final _latest = <String, _Attempt>{};
-  final _sending = <String>{};
+  // 응답을 기다리는 글의 10초 시한. 시한이 남아 있는 동안이 보내는 중이다.
   final _timers = <String, Timer>{};
   // 등록을 확인한 댓글(글 ID → 댓글 ID → 댓글)과 그때 서버가 확정한 댓글 수.
   final _added = <String, Map<String, Comment>>{};
@@ -90,7 +90,7 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
   bool _disposed = false;
 
   @override
-  bool sendingOn(String postId) => _sending.contains(postId);
+  bool sendingOn(String postId) => _timers.containsKey(postId);
 
   @override
   Post shown(Post post) {
@@ -119,10 +119,8 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     final request = _requestFor(postId, body);
     final attempt = (number: ++_attempts, request: request);
     _latest[postId] = attempt;
-    _sending.add(postId);
     _timers[postId] = Timer(_sendTimeout, () {
       _timers.remove(postId);
-      _sending.remove(postId);
       _emit(postId, body, CommentResult.timedOut);
     });
     notifyListeners();
@@ -190,8 +188,9 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
 
   // 보내는 중 상태를 끝낸다. 시한이 지나 이미 끝났으면 false를 돌려준다.
   bool _settle(String postId) {
-    _timers.remove(postId)?.cancel();
-    return _sending.remove(postId);
+    final timer = _timers.remove(postId);
+    timer?.cancel();
+    return timer != null;
   }
 
   void _emit(String postId, String body, CommentResult result) {
