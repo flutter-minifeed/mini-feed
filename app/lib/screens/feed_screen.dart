@@ -412,7 +412,6 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   void dispose() {
-    _likeUpdates?.cancel();
     _likeFailures?.cancel();
     _offlineRetry?.cancel();
     _scrollController.dispose();
