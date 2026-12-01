@@ -36,15 +36,12 @@ Post _post({bool liked = false, int likeCount = 3}) => Post(
 void main() {
   late _FakeLikeRepository repository;
   late LikeViewModelImpl viewModel;
-  late List<LikeUpdate> updates;
   late List<LikeFailureEvent> failures;
 
   setUp(() {
     repository = _FakeLikeRepository();
     viewModel = LikeViewModelImpl(repository: repository);
-    updates = [];
     failures = [];
-    viewModel.updates.listen(updates.add);
     viewModel.failures.listen(failures.add);
   });
 
@@ -73,7 +70,7 @@ void main() {
     expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
   });
 
-  test('저장되면 서버가 확정한 값을 알리고 화면의 글 값을 따른다', () async {
+  test('저장되면 화면이 가진 글이 누르기 전 값이어도 확정 값이 보인다', () async {
     // given: 그사이 다른 사용자가 한 명 더 눌렀다.
     final post = _post();
     viewModel.toggle(post);
@@ -82,10 +79,83 @@ void main() {
     repository.replies.single.complete((liked: true, likeCount: 5));
     await _flush();
 
-    // then: 화면이 확정 값으로 바꾼 글을 넘기면 그대로 보인다.
-    expect(updates, [(postId: 'post-1', state: (liked: true, likeCount: 5))]);
-    final updated = _post(liked: true, likeCount: 5);
-    expect(viewModel.stateOf(updated), (liked: true, likeCount: 5));
+    // then: 피드·상세가 각자 누르기 전 글을 들고 있어도 같은 확정 값을 그린다.
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 5));
+  });
+
+  test('저장 전에 시작한 조회가 늦게 도착해도 확정한 값을 유지한다', () async {
+    // given: 글을 읽기 시작한 뒤 하트를 누르고, 저장이 먼저 끝난다.
+    final ticket = viewModel.startRead();
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.complete((liked: true, likeCount: 4));
+    await _flush();
+
+    // when: 누르기 전 서버 값을 담은 조회 결과가 늦게 도착한다.
+    viewModel.applyRead(ticket, [post], fromServer: true);
+
+    // then: 읽는 중에도 누른 것이 전달됐고, 확정 값이 풀리지 않는다.
+    expect(repository.sent, [true]);
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+  });
+
+  test('저장 뒤 시작한 새로고침은 다른 사용자가 바꾼 개수를 보여준다', () async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.complete((liked: true, likeCount: 4));
+    await _flush();
+
+    // when: 그 뒤 다른 사용자 두 명이 더 누른 글을 서버에서 읽는다.
+    final ticket = viewModel.startRead();
+    viewModel.applyRead(
+      ticket,
+      [_post(liked: true, likeCount: 6)],
+      fromServer: true,
+    );
+
+    // then
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 6));
+  });
+
+  test('같은 값을 다시 읽은 뒤에는 그보다 먼저 시작한 조회가 늦게 와도 덮지 못한다', () {
+    // given: 서버에서 읽은 값을 알고 있고, 조회 두 개가 차례로 시작한다.
+    final first = viewModel.startRead();
+    viewModel.applyRead(
+      first,
+      [_post(liked: true, likeCount: 4)],
+      fromServer: true,
+    );
+    final older = viewModel.startRead();
+    final newer = viewModel.startRead();
+
+    // when: 나중 조회가 같은 값으로 먼저 오고, 앞 조회가 옛 값으로 늦게 온다.
+    viewModel.applyRead(
+      newer,
+      [_post(liked: true, likeCount: 4)],
+      fromServer: true,
+    );
+    viewModel.applyRead(older, [_post()], fromServer: true);
+
+    // then
+    expect(viewModel.stateOf(_post()), (liked: true, likeCount: 4));
+  });
+
+  test('캐시에서 읽은 글은 서버에서 확인한 내 선택을 바꾸지 않는다', () {
+    // given: 온라인에서 내가 누른 글을 확인했다.
+    final online = viewModel.startRead();
+    viewModel.applyRead(
+      online,
+      [_post(liked: true, likeCount: 4)],
+      fromServer: true,
+    );
+
+    // when: 연결이 끊긴 뒤 내 좋아요 문서가 없는 캐시에서 같은 글을 읽는다.
+    final offline = viewModel.startRead();
+    viewModel.applyRead(offline, [_post(likeCount: 4)], fromServer: false);
+
+    // then
+    expect(viewModel.stateOf(_post()), (liked: true, likeCount: 4));
   });
 
   test('저장하지 못하면 누르기 전 상태와 개수로 돌아가고 알린다', () async {
@@ -100,7 +170,6 @@ void main() {
     // then
     expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
     expect(failures, [(post: post, reason: LikeFailure.rejected)]);
-    expect(updates, isEmpty);
   });
 
   test('보내는 사이 글이 삭제되면 누르기 전 상태로 돌아가고 삭제를 알린다', () async {
@@ -115,42 +184,6 @@ void main() {
     // then
     expect(viewModel.stateOf(post), (liked: true, likeCount: 1));
     expect(failures, [(post: post, reason: LikeFailure.deleted)]);
-  });
-
-  test('보내는 중인 좋아요가 끝난 뒤에 다시 읽기를 시작한다', () async {
-    // given
-    final post = _post();
-    viewModel.toggle(post);
-    var started = false;
-    unawaited(viewModel.guardRead(() async => started = true));
-    await _flush();
-    final startedWhileSending = started;
-
-    // when
-    repository.replies.single.complete((liked: true, likeCount: 4));
-    await _flush();
-
-    // then
-    expect(startedWhileSending, isFalse);
-    expect(started, isTrue);
-  });
-
-  test('어느 화면이든 다시 읽는 동안에는 하트를 눌러도 무시한다', () async {
-    // given: 피드가 글을 다시 읽는 중이다.
-    final read = Completer<void>();
-    unawaited(viewModel.guardRead(() => read.future));
-    await _flush();
-    final readingWhileLoading = viewModel.reading;
-
-    // when: 그 사이 상세에서 하트를 누른다.
-    viewModel.toggle(_post());
-    read.complete();
-    await _flush();
-
-    // then
-    expect(readingWhileLoading, isTrue);
-    expect(repository.sent, isEmpty);
-    expect(viewModel.reading, isFalse);
   });
 
   test('하트와 개수가 어긋난 글에서 좋아요를 꺼도 개수는 0 아래로 보이지 않는다', () {
@@ -175,6 +208,6 @@ void main() {
     await _flush();
 
     // then
-    expect(updates, isEmpty);
+    expect(failures, isEmpty);
   });
 }

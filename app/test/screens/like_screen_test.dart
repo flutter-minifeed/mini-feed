@@ -5,9 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:minifeed/main.dart';
 import 'package:minifeed/models/author.dart';
+import 'package:minifeed/models/comment.dart';
 import 'package:minifeed/models/post.dart';
 import 'package:minifeed/repository/like/like_repository.dart';
+import 'package:minifeed/repository/post/post_repository.dart';
 import 'package:minifeed/repository/repository_scope.dart';
+import 'package:minifeed/theme/app_theme.dart';
 import 'package:minifeed/viewmodels/like_scope.dart';
 import 'package:minifeed/viewmodels/like_view_model.dart';
 import 'package:minifeed/viewmodels/write_view_model.dart';
@@ -21,9 +24,11 @@ class _FakeLikeRepository implements LikeRepository {
   final FakePostRepository _posts;
   Completer<void>? hold;
   Object? error;
+  int calls = 0;
 
   @override
   Future<LikeState?> setLike(String postId, {required bool liked}) async {
+    calls++;
     await hold?.future;
     final error = this.error;
     if (error != null) throw error;
@@ -41,13 +46,37 @@ class _FakeLikeRepository implements LikeRepository {
   }
 }
 
+// 피드 페이지 조회를 [hold]가 끝날 때까지 늦춘다(새로고침이 겹치는 상황).
+class _HeldPostRepository extends FakePostRepository {
+  Completer<void>? hold;
+
+  @override
+  Future<PostPage> getPostPage({PostCursor? after}) async {
+    await hold?.future;
+    return super.getPostPage(after: after);
+  }
+}
+
+// 댓글 조회를 [hold]가 끝날 때까지 늦춘다(상세가 댓글을 다시 읽는 중인 상황).
+class _HeldCommentRepository extends FakeCommentRepository {
+  Completer<void>? hold;
+
+  @override
+  Future<List<Comment>> getComments(String postId) async {
+    await hold?.future;
+    return super.getComments(postId);
+  }
+}
+
 const _postId = 'post-1';
 final _like = find.byKey(const ValueKey('like-$_postId'));
 
 Future<({FakePostRepository posts, _FakeLikeRepository likes})> _pumpFeed(
-  WidgetTester tester,
-) async {
-  final posts = FakePostRepository()
+  WidgetTester tester, {
+  FakePostRepository? postRepository,
+  FakeCommentRepository? commentRepository,
+}) async {
+  final posts = (postRepository ?? FakePostRepository())
     ..posts.add(
       Post(
         id: _postId,
@@ -63,7 +92,7 @@ Future<({FakePostRepository posts, _FakeLikeRepository likes})> _pumpFeed(
   await tester.pumpWidget(
     RepositoryScope(
       postRepository: posts,
-      commentRepository: FakeCommentRepository(),
+      commentRepository: commentRepository ?? FakeCommentRepository(),
       child: LikeScope(
         viewModel: LikeViewModelImpl(repository: likes),
         child: MyApp(
@@ -76,7 +105,7 @@ Future<({FakePostRepository posts, _FakeLikeRepository likes})> _pumpFeed(
   return (posts: posts, likes: likes);
 }
 
-// Figma대로 누른 상태는 배경으로만 구분해서, 하트에 붙인 화면 낭독기 정보(눌림 여부·개수)로 확인한다.
+// 하트에 붙인 화면 낭독기 정보(눌림 여부·개수)로 확인한다. 모양은 아래 Figma 테스트에서 따로 본다.
 void _expectHeart(
   WidgetTester tester, {
   required bool liked,
@@ -177,5 +206,114 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('body-$_postId')));
     await tester.pumpAndSettle();
     _expectHeart(tester, liked: true, count: 5);
+  });
+
+  testWidgets('상세에서 댓글을 다시 읽는 중 누른 하트는 피드로 돌아와도 두 화면이 같다', (tester) async {
+    // given: 상세를 연 뒤, 입력이 바뀌어 글·댓글을 다시 읽는 중이고 댓글 응답이 늦다.
+    final comments = _HeldCommentRepository();
+    await _pumpFeed(tester, commentRepository: comments);
+    await tester.tap(find.byKey(const ValueKey('body-$_postId')));
+    await tester.pumpAndSettle();
+    final hold = comments.hold = Completer<void>();
+    await tester.enterText(find.byType(TextField), '쓰는 중');
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+
+    // when: 글은 다시 읽었고 댓글을 기다리는 사이 하트를 누르고, 저장이 끝난 뒤 댓글이 온다.
+    await tester.tap(_like);
+    await tester.pump();
+    hold.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    _expectHeart(tester, liked: true, count: 4);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    _expectHeart(tester, liked: true, count: 4);
+  });
+
+  testWidgets('새 글 알림이 떠 있어도 다른 기기에서 바뀐 기존 글 개수가 상세와 같다', (tester) async {
+    // given: 다른 기기에서 기존 글에 좋아요를 누르고 새 글도 올렸다.
+    final app = await _pumpFeed(tester);
+    app.posts.posts[0] = app.posts.posts[0].withLike(
+      likedByMe: false,
+      likeCount: 5,
+    );
+    app.posts.posts.add(
+      Post(
+        id: 'post-new',
+        author: const Author(id: 'user-2', nickName: '새벽 수달', colorIndex: 3),
+        body: '다른 기기에서 올린 새 글',
+        createdAt: DateTime.now(),
+        likeCount: 0,
+        commentCount: 0,
+        likedByMe: false,
+      ),
+    );
+
+    // when
+    final refreshed = tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await refreshed;
+
+    // then: 새 글은 알림 뒤에 기다리고, 기존 카드는 상세와 같은 개수다.
+    expect(find.text('새 글 1개'), findsOneWidget);
+    _expectHeart(tester, liked: false, count: 5);
+    await tester.tap(find.byKey(const ValueKey('body-$_postId')));
+    await tester.pumpAndSettle();
+    _expectHeart(tester, liked: false, count: 5);
+  });
+
+  testWidgets('실패 안내의 다시 시도와 새로고침이 겹쳐도 다시 시도가 전달된다', (tester) async {
+    // given: 좋아요가 실패해 안내가 떠 있고, 피드를 새로고침하는 중이다.
+    final posts = _HeldPostRepository();
+    final app = await _pumpFeed(tester, postRepository: posts);
+    app.likes.error = StateError('일시 오류');
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+    app.likes.error = null;
+    final hold = posts.hold = Completer<void>();
+    final refreshed = tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // when
+    await tester.tap(find.text('다시 시도'));
+    await tester.pump();
+
+    // then: 새로고침 중에도 다시 보내고, 늦게 끝난 새로고침이 확정 값을 덮지 않는다.
+    expect(app.likes.calls, 2);
+    hold.complete();
+    await tester.pumpAndSettle();
+    await refreshed;
+    _expectHeart(tester, liked: true, count: 4);
+  });
+
+  testWidgets('누른 글의 하트는 Figma처럼 빨갛게 채워지고 누르지 않은 글은 빈 하트다', (tester) async {
+    // given
+    await _pumpFeed(tester);
+    final emptyBefore = find.descendant(
+      of: _like,
+      matching: find.byIcon(Icons.favorite_border),
+    );
+    expect(emptyBefore, findsOneWidget);
+
+    // when
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+
+    // then
+    final filled = find.descendant(
+      of: _like,
+      matching: find.byIcon(Icons.favorite),
+    );
+    expect(filled, findsOneWidget);
+    expect(IconTheme.of(tester.element(filled)).color, likeColor);
   });
 }

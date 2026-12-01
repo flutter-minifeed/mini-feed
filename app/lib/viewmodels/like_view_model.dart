@@ -5,9 +5,6 @@ import 'package:flutter/foundation.dart';
 import '../models/post.dart';
 import '../repository/like/like_repository.dart';
 
-/// 서버가 확정한 한 게시글의 좋아요.
-typedef LikeUpdate = ({String postId, LikeState state});
-
 /// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 글과 이유.
 /// [post]는 누르기 전 글이라, 다시 시도할 때 그대로 [LikeViewModel.toggle]에 넘긴다.
 typedef LikeFailureEvent = ({Post post, LikeFailure reason});
@@ -21,42 +18,49 @@ enum LikeFailure {
   deleted,
 }
 
-/// 피드·상세의 하트를 누르면 서버 응답 전에 바뀐 상태를 먼저 보여주고(#18),
-/// 저장하지 못하면 누르기 전 상태와 개수로 되돌린다.
+/// 화면이 글을 읽기 시작할 때 받는 순번. 읽은 뒤 [LikeViewModel.applyRead]에 그대로 넘긴다.
+typedef LikeReadTicket = int;
+
+/// 피드·상세의 하트 상태와 개수를 글 ID별로 한 곳에서 관리한다(#18).
 ///
-/// 피드와 상세가 같은 객체를 써야 상세를 닫아도 보내던 요청의 결과가 피드에 반영된다.
-/// 그래서 앱 전체에서 하나만 만들어 [LikeScope]로 나눠 준다.
+/// 하트를 누르면 서버 응답 전에 바뀐 상태를 먼저 보여주고, 저장하지 못하면 누르기 전 상태와
+/// 개수로 되돌린다. 저장이 끝난 확정 값과 화면이 서버에서 읽은 값도 이 객체가 들고 있어서,
+/// 피드와 상세는 각자 가진 글이 아니라 항상 [stateOf]로 같은 값을 그린다. 그래서 어느 화면이
+/// 다른 일을 하던 중이어도 확정 값을 놓치지 않는다.
+///
+/// 앱 전체에서 하나만 만들어 [LikeScope]로 나눠 준다.
 abstract interface class LikeViewModel implements Listenable {
-  /// [post]를 그릴 때 쓸 좋아요 상태. 보내는 중이면 누른 뒤 상태를, 아니면 [post]의 값을 돌려준다.
+  /// [post]를 그릴 때 쓸 좋아요 상태. 보내는 중이면 누른 뒤 상태를, 아니면 이 객체가 아는
+  /// 마지막 값을, 처음 보는 글이면 [post]의 값을 돌려준다.
   LikeState stateOf(Post post);
 
-  /// 하트를 누르면 부른다. 같은 글을 보내는 중이거나 어느 화면이든 글을 다시 읽는 중이면
-  /// 누른 것을 무시한다.
+  /// 하트를 누르면 부른다. 같은 글을 보내는 중이면 무시한다.
   void toggle(Post post);
 
-  /// 어느 화면이든 [guardRead]로 글을 다시 읽는 중이면 true. 화면은 그동안 하트를 막는다.
-  bool get reading;
+  /// 화면이 글을 읽기 시작할 때 부른다. 받은 순번을 읽은 뒤 [applyRead]에 넘긴다.
+  LikeReadTicket startRead();
 
-  /// 서버가 확정한 좋아요를 알린다. 화면은 들고 있는 글을 이 값으로 바꾼다.
+  /// 화면이 읽은 글의 좋아요를 반영한다.
   ///
-  /// 확정 값을 이 객체가 계속 들고 있지 않고 화면의 글에 넣는 이유는, 나중에 서버에서
-  /// 새로 읽은 글(다른 사용자의 좋아요 포함)이 그대로 화면에 보이게 하기 위해서다.
-  Stream<LikeUpdate> get updates;
+  /// [ticket]을 받은 뒤에 확정된 좋아요는 이 결과로 덮지 않는다. 확정 전에 시작한 조회가
+  /// 늦게 도착해도 방금 확정한 값을 유지하고, 확정 뒤에 시작한 새로고침은 다른 사용자가
+  /// 바꾼 개수까지 그대로 보여준다.
+  ///
+  /// [fromServer]가 false(기기 캐시)면 처음 보는 글만 채운다. 캐시에는 내 좋아요 문서가
+  /// 남지 않을 수 있어서, 서버에서 확인한 내 선택을 캐시 값으로 바꾸지 않는다.
+  void applyRead(
+    LikeReadTicket ticket,
+    Iterable<Post> posts, {
+    required bool fromServer,
+  });
 
   /// 서버에 반영하지 못하고 되돌릴 때마다 알린다.
   Stream<LikeFailureEvent> get failures;
 
-  /// 화면이 글을 서버에서 다시 읽을 때 [read]를 이것으로 감싼다.
-  ///
-  /// 보내는 중인 좋아요가 모두 끝난 뒤 읽기를 시작하고, 읽는 동안에는 모든 화면의 하트를 막는다.
-  /// 그래서 읽기 전에 시작한 조회가 그 사이 확정한 좋아요를 누르기 전 값으로 덮지 않는다.
-  /// 피드가 읽는 동안 상세에서 누르는 경우도 같이 막는다.
-  Future<T> guardRead<T>(Future<T> Function() read);
-
   void dispose();
 }
 
-/// 화면이 카드에 넘길 글. 보내는 중이면 누른 뒤 상태로 바꾼 사본을 돌려준다.
+/// 화면이 카드에 넘길 글. 이 객체가 아는 좋아요 상태로 바꾼 사본을 돌려준다.
 extension LikeShownPost on LikeViewModel {
   Post shown(Post post) {
     final state = stateOf(post);
@@ -64,60 +68,72 @@ extension LikeShownPost on LikeViewModel {
   }
 }
 
+// 서버에서 확인한 좋아요와 그 시점. [version]은 확정·읽기 시작 순서를 비교하는 순번이다.
+typedef _Known = ({LikeState state, int version});
+
 class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   LikeViewModelImpl({required this._repository});
+
+  // 캐시에서 채운 값은 서버에서 읽은 값이 언제 시작했든 바꿀 수 있도록 가장 낮은 순번을 쓴다.
+  static const _cacheVersion = -1;
 
   final LikeRepository _repository;
 
   // 보내는 중인 글과, 그동안 화면에 보여줄 누른 뒤 상태.
   final _sending = <String, LikeState>{};
 
-  // 화면이 확정 값을 받는 즉시 글을 바꿔야, 보내는 중 표시가 사라지는 사이에
-  // 누르기 전 값이 한 프레임 보이지 않는다. 그래서 동기로 알린다.
-  final _updates = StreamController<LikeUpdate>.broadcast(sync: true);
-  final _failures = StreamController<LikeFailureEvent>.broadcast();
-  Completer<void>? _idle;
-  int _reads = 0;
-  bool _disposed = false;
+  // 글 ID별로 서버가 확정했거나 서버에서 읽은 마지막 좋아요.
+  final _known = <String, _Known>{};
 
-  @override
-  Stream<LikeUpdate> get updates => _updates.stream;
+  final _failures = StreamController<LikeFailureEvent>.broadcast();
+
+  // 확정과 읽기 시작에 차례로 붙이는 순번.
+  int _clock = 0;
+  bool _disposed = false;
 
   @override
   Stream<LikeFailureEvent> get failures => _failures.stream;
 
   @override
   LikeState stateOf(Post post) =>
-      _sending[post.id] ?? (liked: post.likedByMe, likeCount: post.likeCount);
+      _sending[post.id] ?? _known[post.id]?.state ?? _stateOf(post);
 
   @override
-  bool get reading => _reads > 0;
+  LikeReadTicket startRead() => ++_clock;
 
   @override
-  Future<T> guardRead<T>(Future<T> Function() read) async {
-    // 화면을 그리는 중에 불려도 알림이 그 안에서 나가지 않게 한 번 넘긴다.
-    await Future<void>.value();
-    // 보내는 중인 좋아요가 없다고 확인한 순간 바로 읽기 표시를 올려, 그 사이 새로 누른
-    // 좋아요가 끼어들지 못하게 한다.
-    while (_sending.isNotEmpty) {
-      await (_idle ??= Completer<void>()).future;
+  void applyRead(
+    LikeReadTicket ticket,
+    Iterable<Post> posts, {
+    required bool fromServer,
+  }) {
+    if (_disposed) return;
+    var changed = false;
+    for (final post in posts) {
+      final known = _known[post.id];
+      final keep = fromServer
+          ? (known?.version ?? _cacheVersion) > ticket
+          : known != null;
+      if (keep) continue;
+      final state = _stateOf(post);
+      if (known?.state != state) changed = true;
+      // 값이 같아도 순번은 올린다. 그래야 이보다 먼저 시작한 조회가 늦게 와서 덮지 못한다.
+      _known[post.id] = (
+        state: state,
+        version: fromServer ? ticket : _cacheVersion,
+      );
     }
-    _reads++;
-    if (!_disposed) notifyListeners();
-    try {
-      return await read();
-    } finally {
-      _reads--;
-      if (!_disposed) notifyListeners();
-    }
+    if (changed) notifyListeners();
   }
 
   @override
   Future<void> toggle(Post post) async {
-    if (_disposed || reading || _sending.containsKey(post.id)) return;
-    final liked = !post.likedByMe;
+    if (_disposed || _sending.containsKey(post.id)) return;
+    // 화면이 가진 글이 아니라 이 객체가 아는 마지막 값에서 뒤집는다.
+    final current = stateOf(post);
+    final liked = !current.liked;
     // 서버 값이 어긋나 있어도(눌렀는데 0개) 개수가 0 아래로 보이지 않게 한다.
-    final count = post.likeCount + (liked ? 1 : -1);
+    final count = current.likeCount + (liked ? 1 : -1);
     _sending[post.id] = (liked: liked, likeCount: count < 0 ? 0 : count);
     notifyListeners();
 
@@ -135,26 +151,25 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     _finish(post, confirmed: result);
   }
 
-  // 확정 값을 먼저 알려 화면의 글을 바꾼 뒤 보내는 중 표시를 지운다.
-  // 실패면 보내는 중 표시만 지워 화면이 가진 누르기 전 글로 돌아가게 한다.
+  // 확정이면 그 값을 기억하고 보내는 중 표시를 지운다. 실패면 보내는 중 표시만 지워
+  // 누르기 전에 알던 값으로 돌아가게 한다.
   void _finish(Post post, {LikeState? confirmed, LikeFailure? failure}) {
     if (_disposed) return;
-    if (confirmed != null) _updates.add((postId: post.id, state: confirmed));
+    if (confirmed != null) {
+      _known[post.id] = (state: confirmed, version: ++_clock);
+    }
     _sending.remove(post.id);
     notifyListeners();
     if (failure != null) _failures.add((post: post, reason: failure));
-    if (_sending.isEmpty) {
-      _idle?.complete();
-      _idle = null;
-    }
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _idle?.complete();
-    _updates.close();
     _failures.close();
     super.dispose();
   }
 }
+
+LikeState _stateOf(Post post) =>
+    (liked: post.likedByMe, likeCount: post.likeCount);

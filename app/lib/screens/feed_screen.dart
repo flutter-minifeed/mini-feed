@@ -47,7 +47,6 @@ class _FeedScreenState extends State<FeedScreen> {
   int _requestId = 0;
   // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
-  StreamSubscription<LikeUpdate>? _likeUpdates;
   StreamSubscription<LikeFailureEvent>? _likeFailures;
 
   @override
@@ -61,10 +60,8 @@ class _FeedScreenState extends State<FeedScreen> {
     super.didChangeDependencies();
     final likes = LikeScope.maybeOf(context);
     if (likes != _likes) {
-      _likeUpdates?.cancel();
       _likeFailures?.cancel();
       _likes = likes;
-      _likeUpdates = likes?.updates.listen(_applyLike);
       _likeFailures = likes?.failures.listen(_showLikeFailure);
     }
     final repository = RepositoryScope.of(context).postRepository;
@@ -100,7 +97,7 @@ class _FeedScreenState extends State<FeedScreen> {
     });
 
     try {
-      final page = await _guardRead(repository.getPostPage);
+      final page = await _readPage(repository.getPostPage);
       final posts = page.posts;
       if (!mounted || requestId != _requestId) return;
 
@@ -250,7 +247,7 @@ class _FeedScreenState extends State<FeedScreen> {
     _offlineRetry?.cancel();
     setState(() => _loadingMore = true);
     try {
-      final page = await _guardRead(
+      final page = await _readPage(
         () => repository.getPostPage(after: cursor),
       );
       if (!mounted || requestId != _requestId) return;
@@ -288,32 +285,24 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
-  // 보내는 중인 좋아요가 끝난 뒤 읽고, 읽는 동안 모든 화면의 하트를 막는다(#18).
-  // 그래야 확정 전에 시작한 조회가 확정한 좋아요를 누르기 전 값으로 덮지 않는다.
-  Future<T> _guardRead<T>(Future<T> Function() read) =>
-      _likes?.guardRead(read) ?? read();
-
-  // 서버가 확정한 좋아요를 들고 있는 글에 넣는다. 다음에 서버에서 새로 읽으면 그 값으로 바뀐다(#18).
-  void _applyLike(LikeUpdate update) {
-    _updatePost(
-      update.postId,
-      (post) => post.withLike(
-        likedByMe: update.state.liked,
-        likeCount: update.state.likeCount,
-      ),
-    );
+  // 읽은 글의 좋아요를 좋아요 뷰모델에 넣는다(#18). 카드는 뷰모델 값으로 그려서, 새 글 칩 뒤에
+  // 대기하는 페이지의 값도 기존 카드에 바로 보인다. 읽기 시작 뒤 확정된 좋아요는 뷰모델이 지킨다.
+  Future<PostPage> _readPage(Future<PostPage> Function() read) async {
+    final likes = _likes;
+    final ticket = likes?.startRead();
+    final page = await read();
+    if (ticket != null) {
+      likes!.applyRead(ticket, page.posts, fromServer: !page.fromCache);
+    }
+    return page;
   }
 
   // 상세에서 등록한 댓글의 서버 확정 개수를 같은 글 카드에 넣는다(#20).
   void _applyCommentCount(String postId, int commentCount) {
     if (!mounted) return;
-    _updatePost(postId, (post) => post.withCommentCount(commentCount));
-  }
-
-  // 들고 있는 글 중 [postId]인 글을 [change]로 바꾼다.
-  void _updatePost(String postId, Post Function(Post post) change) {
     List<Post> patch(List<Post> posts) => [
-      for (final post in posts) post.id == postId ? change(post) : post,
+      for (final post in posts)
+        post.id == postId ? post.withCommentCount(commentCount) : post,
     ];
     final pending = _pendingPage;
     setState(() {
@@ -446,7 +435,6 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   void dispose() {
-    _likeUpdates?.cancel();
     _likeFailures?.cancel();
     _offlineRetry?.cancel();
     _scrollController.dispose();
@@ -593,10 +581,7 @@ class _FeedScreenState extends State<FeedScreen> {
           highlighted: postIndex < _highlightedPostCount,
           onOpen: () => _openDetail(post),
           onComments: () => _openDetail(post, focusComment: true),
-          // 어느 화면이든 글을 다시 읽는 동안에는 막는다(#18).
-          onLike: likes == null || likes.reading
-              ? null
-              : () => likes.toggle(post),
+          onLike: likes == null ? null : () => likes.toggle(post),
         );
       },
     );
