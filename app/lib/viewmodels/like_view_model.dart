@@ -116,12 +116,12 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
           : known != null;
       if (keep) continue;
       final state = _stateOf(post);
-      if (known?.state == state) continue;
+      if (known?.state != state) changed = true;
+      // 값이 같아도 순번은 올린다. 그래야 이보다 먼저 시작한 조회가 늦게 와서 덮지 못한다.
       _known[post.id] = (
         state: state,
         version: fromServer ? ticket : _cacheVersion,
       );
-      changed = true;
     }
     if (changed) notifyListeners();
   }
