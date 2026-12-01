@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minifeed/ai/topic_analysis_controller.dart';
@@ -10,6 +11,16 @@ const _result = (
   scores: [(label: '공부', value: 0.9)],
   threshold: 0.3,
 );
+
+Future<void> _crashWorker(SendPort events) async {
+  final requests = ReceivePort();
+  events.send(requests.sendPort);
+  await requests.first;
+  requests.close();
+  throw StateError('추론 isolate 오류');
+}
+
+void _exitBeforeReady(SendPort events) => Isolate.exit();
 
 Future<void> _status(
   TopicAnalysisController controller,
@@ -29,6 +40,99 @@ Future<void> _status(
 }
 
 void main() {
+  test('준비 응답 전에 실제 isolate가 종료되어도 요청을 실패로 끝낸다', () async {
+    // given
+    final controller = TopicAnalysisController(
+      startWorker: (events) async {
+        await Isolate.spawn(
+          _exitBeforeReady,
+          events,
+          onError: events,
+          onExit: events,
+        );
+      },
+    );
+
+    // when
+    controller.updateInput('시험 공부', keyboardVisible: false);
+    await _status(controller, TopicAnalysisStatus.failed);
+    controller.dispose();
+    await controller.shutdownComplete;
+
+    // then
+    expect(controller.status, TopicAnalysisStatus.failed);
+    expect(controller.result, isNull);
+  });
+
+  test('실제 isolate 오류와 종료 이벤트를 받으면 실패를 알리고 정리를 완료한다', () async {
+    // given
+    final controller = TopicAnalysisController(
+      startWorker: (events) async {
+        await Isolate.spawn(
+          _crashWorker,
+          events,
+          onError: events,
+          onExit: events,
+          errorsAreFatal: true,
+        );
+      },
+    );
+
+    // when
+    controller.updateInput('시험 공부', keyboardVisible: false);
+    await _status(controller, TopicAnalysisStatus.failed);
+    controller.dispose();
+    await controller.shutdownComplete;
+
+    // then
+    expect(controller.status, TopicAnalysisStatus.failed);
+    expect(controller.result, isNull);
+  });
+
+  test('추론 실패 응답 후 새 입력을 같은 작업 공간에서 다시 분석한다', () async {
+    // given
+    final worker = ControlledTopicWorker();
+    final controller = TopicAnalysisController(startWorker: worker.start);
+    controller.updateInput('A', keyboardVisible: false);
+    worker.complete(await worker.nextRequest(), null);
+    await _status(controller, TopicAnalysisStatus.failed);
+
+    // when
+    controller.updateInput('B', keyboardVisible: false);
+    worker.complete(await worker.nextRequest(), _result);
+    await _status(controller, TopicAnalysisStatus.ready);
+
+    // then
+    expect(worker.received.map((request) => request.input), ['A', 'B']);
+    expect(controller.result, _result);
+    controller.dispose();
+    await controller.shutdownComplete;
+  });
+
+  test('A 실행 중 B와 C가 요청되면 A 뒤에 C만 실행한다', () async {
+    // given
+    final worker = ControlledTopicWorker();
+    final controller = TopicAnalysisController(startWorker: worker.start);
+    controller.updateInput('A', keyboardVisible: false);
+    final first = await worker.nextRequest();
+
+    // when
+    controller.updateInput('B', keyboardVisible: false);
+    controller.updateInput('C', keyboardVisible: false);
+    worker.complete(first, _result);
+    final latest = await worker.nextRequest();
+    final previousVisible = controller.result;
+    worker.complete(latest, _result);
+    await _status(controller, TopicAnalysisStatus.ready);
+
+    // then
+    expect(worker.received.map((request) => request.input), ['A', 'C']);
+    expect(previousVisible, isNull);
+    expect(controller.result, _result);
+    controller.dispose();
+    await controller.shutdownComplete;
+  });
+
   test('완료 입력을 수정했다가 복원하고 키보드를 다시 닫으면 결과를 재사용한다', () async {
     // given
     final worker = ControlledTopicWorker();
@@ -78,6 +182,29 @@ void main() {
     expect(controller.status, TopicAnalysisStatus.idle);
   });
 
+  test('대기 입력이 시간 초과되면 앞 추론이 끝나도 실행하지 않는다', () async {
+    // given
+    final worker = ControlledTopicWorker();
+    final controller = TopicAnalysisController(
+      startWorker: worker.start,
+      timeout: const Duration(milliseconds: 20),
+    );
+    controller.updateInput('A', keyboardVisible: false);
+    final first = await worker.nextRequest();
+
+    // when
+    controller.updateInput('B', keyboardVisible: false);
+    await _status(controller, TopicAnalysisStatus.timedOut);
+    worker.complete(first, _result);
+    controller.dispose();
+    await controller.shutdownComplete;
+
+    // then
+    expect(worker.received.map((request) => request.input), ['A']);
+    expect(controller.result, isNull);
+    expect(controller.status, TopicAnalysisStatus.timedOut);
+  });
+
   test('실행 중 요청이 시간 초과되어도 늦은 결과를 버리고 새 입력을 실행한다', () async {
     // given
     final worker = ControlledTopicWorker();
@@ -125,6 +252,35 @@ void main() {
 
     // then
     expect(attempts, 2);
+    expect(controller.result, _result);
+    controller.dispose();
+    await controller.shutdownComplete;
+  });
+
+  test('isolate가 오류로 종료되면 대기 요청도 실패하고 다음 입력에서 새로 준비한다', () async {
+    // given
+    var worker = ControlledTopicWorker();
+    final controller = TopicAnalysisController(
+      startWorker: (events) => worker.start(events),
+    );
+    controller.updateInput('A', keyboardVisible: false);
+    await worker.nextRequest();
+    controller.updateInput('B', keyboardVisible: false);
+
+    // when
+    final old = worker;
+    worker.crash();
+    await old.stopped.future;
+    // 종료 이벤트까지 처리한 뒤 다음 요청을 보낸다.
+    await Future<void>(() {});
+    worker = ControlledTopicWorker();
+    controller.updateInput('C', keyboardVisible: false);
+    worker.complete(await worker.nextRequest(), _result);
+    await _status(controller, TopicAnalysisStatus.ready);
+
+    // then
+    expect(old.received.map((request) => request.input), ['A']);
+    expect(worker.received.map((request) => request.input), ['C']);
     expect(controller.result, _result);
     controller.dispose();
     await controller.shutdownComplete;
