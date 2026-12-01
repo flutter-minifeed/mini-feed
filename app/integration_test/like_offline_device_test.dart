@@ -42,7 +42,7 @@ void main() {
     tester,
   ) async {
     // given: seed-repository-fixtures.mjs로 좋아요 0인 글 45개를 준비했다.
-    // 비행기 모드는 adb reverse 연결까지 끊어서, 앱 쪽 연결만 disableNetwork로 끊는다.
+    // 비행기 모드를 켜도 adb reverse 연결은 유지되므로 앱 쪽 연결만 disableNetwork로 끊는다.
     final reader = await _openClient('issue19-reader');
     addTearDown(() async {
       await reader.firestore.enableNetwork();
