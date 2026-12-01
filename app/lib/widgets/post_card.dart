@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/post.dart';
+import '../theme/app_theme.dart';
 import '../utils/relative_time.dart';
 import 'author_tile.dart';
 
@@ -78,39 +79,7 @@ class PostCard extends StatelessWidget {
               child: Row(
                 spacing: 8,
                 children: [
-                  // 화면 낭독기에는 아이콘·숫자 대신 '좋아요 N개'를 읽고 누를 수 있게 한다.
-                  Semantics(
-                    button: true,
-                    enabled: onLike != null,
-                    toggled: post.likedByMe,
-                    label: '좋아요 ${post.likeCount}개',
-                    onTap: onLike,
-                    excludeSemantics: true,
-                    child: OutlinedButton.icon(
-                      key: ValueKey('like-${post.id}'),
-                      onPressed: onLike,
-                      style: OutlinedButton.styleFrom(
-                        // Figma(피드·상세)는 누른 상태를 배경으로만 구분하고 하트 모양과 색은 같다.
-                        // 누를 수 없을 때도 누른 상태와 개수는 그대로 보여준다.
-                        foregroundColor: colors.onSurfaceVariant,
-                        disabledForegroundColor: colors.onSurfaceVariant,
-                        backgroundColor: post.likedByMe
-                            ? colors.surfaceContainerHigh
-                            : colors.surface,
-                        disabledBackgroundColor: post.likedByMe
-                            ? colors.surfaceContainerHigh
-                            : colors.surface,
-                        side: BorderSide(color: colors.outlineVariant),
-                        shape: const StadiumBorder(),
-                        minimumSize: const Size(0, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        textStyle: text.labelMedium,
-                      ),
-                      icon: const Icon(Icons.favorite_border, size: 20),
-                      label: Text('${post.likeCount}'),
-                    ),
-                  ),
+                  _LikeButton(post: post, onLike: onLike),
                   OutlinedButton.icon(
                     key: ValueKey('comments-${post.id}'),
                     onPressed: onComments,
@@ -131,6 +100,98 @@ class PostCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Figma PostAction(Kind=Like). 누른 글은 빨간 채운 하트와 빨간 개수에 배경을 깔고(State=On),
+/// 누르는 동안은 진한 배경과 테두리(State=Pressed)를 보여준다. 누르는 순간 하트가
+/// 1.0 → 1.2 → 1.0으로 살짝 커졌다 돌아온다(컴포넌트 설명).
+class _LikeButton extends StatefulWidget {
+  const _LikeButton({required this.post, required this.onLike});
+
+  final Post post;
+  final VoidCallback? onLike;
+
+  @override
+  State<_LikeButton> createState() => _LikeButtonState();
+}
+
+class _LikeButtonState extends State<_LikeButton>
+    with SingleTickerProviderStateMixin {
+  late final _pop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+  late final _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1, end: 1.2), weight: 1),
+    TweenSequenceItem(tween: Tween(begin: 1.2, end: 1), weight: 1),
+  ]).animate(CurvedAnimation(parent: _pop, curve: Curves.easeOut));
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  void _press() {
+    _pop.forward(from: 0);
+    widget.onLike?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final post = widget.post;
+    final liked = post.likedByMe;
+    // 누를 수 없을 때도 누른 상태와 개수는 그대로 보여준다.
+    final foreground = liked ? likeColor : colors.onSurfaceVariant;
+    final pressedStyle = ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.pressed)
+            ? colors.surfaceContainerHighest
+            : liked
+            ? colors.surfaceContainerHigh
+            : colors.surface,
+      ),
+      side: WidgetStateProperty.resolveWith(
+        (states) => BorderSide(
+          color: states.contains(WidgetState.pressed)
+              ? colors.outline
+              : colors.outlineVariant,
+        ),
+      ),
+    );
+    // 화면 낭독기에는 아이콘·숫자 대신 '좋아요 N개'를 읽고 누를 수 있게 한다.
+    return Semantics(
+      button: true,
+      enabled: widget.onLike != null,
+      toggled: liked,
+      label: '좋아요 ${post.likeCount}개',
+      onTap: widget.onLike == null ? null : _press,
+      excludeSemantics: true,
+      child: OutlinedButton.icon(
+        key: ValueKey('like-${post.id}'),
+        onPressed: widget.onLike == null ? null : _press,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: foreground,
+          disabledForegroundColor: foreground,
+          shape: const StadiumBorder(),
+          minimumSize: const Size(0, 32),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: theme.textTheme.labelMedium,
+        ).merge(pressedStyle),
+        icon: ScaleTransition(
+          scale: _scale,
+          child: Icon(
+            liked ? Icons.favorite : Icons.favorite_border,
+            size: 20,
+          ),
+        ),
+        label: Text('${post.likeCount}'),
       ),
     );
   }

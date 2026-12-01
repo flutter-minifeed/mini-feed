@@ -76,3 +76,6 @@ const userColors = [
 ];
 
 const userOnColor = Color(0xFF1F1F1F);
+
+/// Figma 파운데이션의 like. 누른 하트와 그 개수에 쓴다(PostAction Kind=Like, State=On).
+const likeColor = Color(0xFFE8263A);
