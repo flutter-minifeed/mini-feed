@@ -106,9 +106,8 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     final readIds = {for (final comment in read) comment.id};
     final missing = added.values.where((c) => !readIds.contains(c.id));
     if (missing.isEmpty) return read;
-    return List.unmodifiable(
-      [...read, ...missing]..sort(compareCommentsOldestFirst),
-    );
+    final merged = [...read, ...missing]..sort(compareCommentsOldestFirst);
+    return List.unmodifiable(merged);
   }
 
   @override
