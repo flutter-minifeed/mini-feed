@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/comment.dart';
@@ -62,10 +61,6 @@ class _DetailScreenState extends State<DetailScreen> {
 
   // #18 피드와 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
-  StreamSubscription<LikeUpdate>? _likeUpdates;
-
-  // 글을 다시 읽는 중인 횟수. 읽는 중에 확정된 좋아요는 그 읽기 결과가 반영하므로 따로 넣지 않는다.
-  int _reading = 0;
 
   @override
   void initState() {
@@ -79,19 +74,13 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final likes = LikeScope.maybeOf(context);
-    if (likes != _likes) {
-      _likeUpdates?.cancel();
-      _likes = likes;
-      _likeUpdates = likes?.updates.listen(_applyLike);
-    }
+    _likes = LikeScope.maybeOf(context);
     // RepositoryScope.of는 initState에서 부를 수 없어서, 여기서 처음 한 번만 부른다.
     _data ??= _load(RepositoryScope.of(context));
   }
 
   @override
   void dispose() {
-    _likeUpdates?.cancel();
     _offlineRetry?.cancel();
     _draftCheckCooldown?.cancel();
     _commentController.dispose();
@@ -104,7 +93,6 @@ class _DetailScreenState extends State<DetailScreen> {
     // 늦게 끝난 이전 읽기가 최신 결과의 상태나 재확인 예약을 덮어쓰지 않게 한다.
     bool isLatest() => mounted && generation == _loadGeneration;
     final shown = _shown;
-    _reading++;
     try {
       final result = await _read(repositories, isLatest);
       if (isLatest()) _shown = result;
@@ -121,8 +109,6 @@ class _DetailScreenState extends State<DetailScreen> {
         if (!online) _scheduleOfflineRetry();
       }
       return shown;
-    } finally {
-      _reading--;
     }
   }
 
@@ -130,12 +116,13 @@ class _DetailScreenState extends State<DetailScreen> {
     RepositoryScope repositories,
     bool Function() isLatest,
   ) async {
-    // 보내는 중인 좋아요가 끝난 뒤 읽고, 읽는 동안 모든 화면의 하트를 막는다(#18).
-    Future<Post?> read() =>
-        repositories.postRepository.getPostById(widget.postId);
+    // 읽기 시작 순번을 받아 두었다가 결과의 좋아요를 뷰모델에 넣는다(#18). 그 사이 확정된
+    // 좋아요는 뷰모델이 지켜서, 댓글을 기다리는 동안 누른 하트도 풀리지 않는다.
+    final likes = _likes;
+    final ticket = likes?.startRead();
     final Post? post;
     try {
-      post = await (_likes?.guardRead(read) ?? read());
+      post = await repositories.postRepository.getPostById(widget.postId);
     } on OfflineException {
       // 캐시에도 없는 글이면 보여줄 본문이 없다. 안내를 띄우고 연결되면 다시 읽는다.
       if (isLatest()) {
@@ -145,19 +132,22 @@ class _DetailScreenState extends State<DetailScreen> {
       rethrow;
     }
     if (post == null) return null;
+    List<Comment>? comments;
     try {
-      final comments = await repositories.commentRepository.getComments(
-        post.id,
-      );
+      comments = await repositories.commentRepository.getComments(post.id);
       if (isLatest()) _markCommentsLoaded(true);
-      return (post: post, comments: comments);
     } on OfflineException {
       if (isLatest()) {
         _markCommentsLoaded(false);
         _scheduleOfflineRetry();
       }
-      return (post: post, comments: null);
     }
+    // 글 조회는 출처를 알려 주지 않아, 댓글까지 서버에서 읽었을 때만 서버 값으로 본다.
+    // 오프라인이면 캐시 값이라 서버에서 확인한 내 선택을 바꾸지 않는다.
+    if (ticket != null) {
+      likes!.applyRead(ticket, [post], fromServer: comments != null);
+    }
+    return (post: post, comments: comments);
   }
 
   void _markCommentsLoaded(bool loaded) {
@@ -197,26 +187,6 @@ class _DetailScreenState extends State<DetailScreen> {
     // 화살표 함수로 쓰면 대입한 Future가 반환돼 setState가 거부한다.
     setState(() {
       _data = _load(RepositoryScope.of(context));
-    });
-  }
-
-  // 서버가 확정한 좋아요를 보여주던 글에 넣는다(#18). 다시 읽는 중이면 그 결과가
-  // 확정 뒤의 서버 값을 가져오므로 그대로 둔다.
-  void _applyLike(LikeUpdate update) {
-    final shown = _shown;
-    if (!mounted || _reading > 0 || shown == null) return;
-    if (shown.post.id != update.postId) return;
-    final patched = (
-      post: shown.post.withLike(
-        likedByMe: update.state.liked,
-        likeCount: update.state.likeCount,
-      ),
-      comments: shown.comments,
-    );
-    _shown = patched;
-    // 이미 끝난 결과라 FutureBuilder가 기다리는 표시 없이 바로 그린다.
-    setState(() {
-      _data = SynchronousFuture(patched);
     });
   }
 
@@ -277,7 +247,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       post: likes?.shown(data.post) ?? data.post,
                       now: now,
                       onComments: _focusCommentInput,
-                      onLike: likes == null || likes.reading
+                      onLike: likes == null
                           ? null
                           : () => likes.toggle(data.post),
                     ),
