@@ -6,15 +6,14 @@ import '../models/post.dart';
 import '../repository/like/like_repository.dart';
 import '../repository/offline_exception.dart';
 
-// #15 피드·상세가 오프라인일 때 서버 연결을 다시 확인하는 간격과 같다.
-const _retryInterval = Duration(seconds: 10);
+// #15 오프라인 화면이 연결을 다시 확인하는 간격과 같다.
+const _resendInterval = Duration(seconds: 10);
 
 /// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 글, 보내려던 상태와 이유.
 /// 다시 시도할 때 이 값을 그대로 [LikeViewModel.retry]에 넘긴다.
 ///
 /// 다시 시도가 하트를 뒤집지 않고 [liked]를 보내야, 안내가 떠 있는 사이 하트를 직접 눌러
-/// 바뀐 상태를 되돌리지 않는다. 오프라인으로 기다리는 동안 원래 상태로 되돌린 좋아요도
-/// 보내려던 상태가 누르기 전 글의 반대가 아니다(#19).
+/// 바뀐 상태를 되돌리지 않는다.
 typedef LikeFailureEvent = ({Post post, bool liked, LikeFailure reason});
 
 /// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 이유. 화면은 이 값으로 안내 문구를 고른다.
@@ -39,19 +38,19 @@ typedef LikeReadTicket = int;
 /// 앱 전체에서 하나만 만들어 [LikeScope]로 나눠 준다.
 abstract interface class LikeViewModel implements Listenable {
   /// [post]를 그릴 때 쓸 좋아요 상태. 보내는 중이면 누른 뒤 상태를, 아니면 이 객체가 아는
-  /// 마지막 값을, 처음 보는 글이면 [post]의 값을 돌려준다. 연결을 기다리는 중이면 그 값에
-  /// 마지막으로 원한 상태를 얹는다(#19).
+  /// 마지막 값을, 처음 보는 글이면 [post]의 값을 돌려준다. 연결을 기다리는 글은 그 값에
+  /// 마지막으로 누른 상태를 얹는다(#19).
   LikeState stateOf(Post post);
 
   /// 하트를 누르면 부른다. 같은 글을 보내는 중이면 무시한다.
   ///
-  /// 연결이 없거나 시간 초과로 보내지 못하면 되돌리지 않고 누른 상태를 그대로 보여준다(#19).
-  /// 그동안 누르면 마지막 상태만 바꿔 두고, 10초마다 그 상태만 다시 보낸다.
+  /// 연결이 없거나 시간 초과면 되돌리지 않고 기다렸다가, 10초마다 마지막으로 누른 상태만
+  /// 다시 보낸다(#19).
   void toggle(Post post);
 
   /// 실패 안내에서 다시 시도를 누르면 부른다. [failure]의 보내려던 상태를 다시 보낸다.
   /// 같은 글을 보내는 중이거나, 그 실패 뒤 같은 글을 다시 보냈거나, 연결을 기다리는 중이면
-  /// 마지막으로 누른 것을 따르도록 무시한다.
+  /// 무시한다.
   void retry(LikeFailureEvent failure);
 
   /// 화면이 글을 읽기 시작할 때 부른다. 받은 순번을 읽은 뒤 [applyRead]에 넘긴다.
@@ -105,10 +104,9 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   // 글 ID별 마지막 실패. 같은 글을 다시 보내면 지워서, 그 전 실패 안내의 다시 시도를 무시한다.
   final _failed = <String, LikeFailureEvent>{};
 
-  // 연결이 없어 보내지 못하고 기다리는 글(#19). 누르기 전 글과 마지막으로 원한 상태.
-  // 누르기 전 글은 다시 보내거나 실패를 알릴 때만 쓰고, 화면 표시는 아는 마지막 값에 얹는다.
+  // 연결을 기다리는 글: 누르기 전 글과 마지막으로 누른 상태(#19).
   final _waiting = <String, ({Post post, bool liked})>{};
-  Timer? _retry;
+  Timer? _resendTimer;
 
   final _failures = StreamController<LikeFailureEvent>.broadcast();
 
@@ -120,18 +118,18 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   Stream<LikeFailureEvent> get failures => _failures.stream;
 
   @override
-  LikeState stateOf(Post post) {
-    final sending = _sending[post.id];
-    if (sending != null) return sending;
-    // 기다리는 동안 새로 읽은 값(다른 사용자의 좋아요, 저장됐을 수도 있는 앞 요청)도 보이도록
-    // 아는 마지막 값에 원한 상태를 얹는다.
-    final waiting = _waiting[post.id];
-    final base = _baseOf(post);
-    return waiting == null ? base : _overlay(base, liked: waiting.liked);
-  }
+  LikeState stateOf(Post post) =>
+      _sending[post.id] ?? _withWaitingLike(post.id, _lastKnownState(post));
 
-  // 이 객체가 아는 마지막 값. 처음 보는 글이면 화면이 넘긴 글의 값이다.
-  LikeState _baseOf(Post post) => _known[post.id]?.state ?? _stateOf(post);
+  LikeState _lastKnownState(Post post) =>
+      _known[post.id]?.state ?? _stateOf(post);
+
+  // 아는 마지막 값에 얹어서, 기다리는 동안 새로 읽은 다른 사용자의 좋아요도 보인다.
+  LikeState _withWaitingLike(String postId, LikeState lastKnown) {
+    final waiting = _waiting[postId];
+    if (waiting == null) return lastKnown;
+    return _stateWithLike(lastKnown, liked: waiting.liked);
+  }
 
   @override
   LikeReadTicket startRead() => ++_clock;
@@ -164,15 +162,17 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   @override
   Future<void> toggle(Post post) async {
     if (_disposed || _sending.containsKey(post.id)) return;
-    final waiting = _waiting[post.id];
-    if (waiting != null) {
-      // 연결을 기다리는 동안에는 바로 보내지 않고 마지막 상태만 바꿔 둔다(#19).
-      _waiting[post.id] = (post: waiting.post, liked: !waiting.liked);
-      notifyListeners();
+    if (_waiting.containsKey(post.id)) {
+      _flipWaitingLike(post.id);
       return;
     }
-    // 화면이 가진 글이 아니라 이 객체가 아는 마지막 값에서 뒤집는다.
-    await _send(post, liked: !_baseOf(post).liked);
+    await _send(post, liked: !_lastKnownState(post).liked);
+  }
+
+  void _flipWaitingLike(String postId) {
+    final waiting = _waiting[postId]!;
+    _waiting[postId] = (post: waiting.post, liked: !waiting.liked);
+    notifyListeners();
   }
 
   @override
@@ -187,20 +187,19 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     await _send(post, liked: failure.liked);
   }
 
-  // [post]는 누르기 전 글이다. 실패를 알리거나 다시 보낼 때 이 글을 넘긴다.
   Future<void> _send(Post post, {required bool liked}) async {
     _failed.remove(post.id);
-    _sending[post.id] = _overlay(_baseOf(post), liked: liked);
+    _sending[post.id] = _stateWithLike(_lastKnownState(post), liked: liked);
     notifyListeners();
 
     final LikeState? result;
     try {
       result = await _repository.setLike(post.id, liked: liked);
     } on OfflineException {
-      _wait(post, liked: liked);
+      _waitForConnection(post, liked: liked);
       return;
     } on TimeoutException {
-      _wait(post, liked: liked);
+      _waitForConnection(post, liked: liked);
       return;
     } catch (_) {
       _finish(
@@ -219,18 +218,19 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     _finish(post, confirmed: result);
   }
 
-  // 연결이 없거나 시간 초과면 저장됐는지 모르므로 되돌리지 않고 기다린다(#19).
-  void _wait(Post original, {required bool liked}) {
+  // 저장됐는지 모르므로 되돌리지 않는다.
+  void _waitForConnection(Post original, {required bool liked}) {
     if (_disposed) return;
     _waiting[original.id] = (post: original, liked: liked);
     _finish(original);
-    if (!(_retry?.isActive ?? false)) _retry = Timer(_retryInterval, _resend);
+    if (!(_resendTimer?.isActive ?? false)) {
+      _resendTimer = Timer(_resendInterval, _resendWaitingLikes);
+    }
   }
 
-  // 기다리던 글마다 마지막으로 원한 상태를 한 번 보낸다. 앞 요청이 저장됐는지 모를 수 있어
-  // 아는 값과 같아도 보낸다. setLike는 원하는 상태를 맞추는 요청이라 다시 보내도 개수는
-  // 한 번만 바뀐다. 다시 읽는 중이어도 보낸다. 확정 값은 그 조회 결과보다 나중이라 지켜진다.
-  void _resend() {
+  // 앞 요청이 저장됐을 수 있어 아는 값과 같아도 보낸다. 원하는 상태를 맞추는 요청이라
+  // 다시 보내도 개수는 한 번만 바뀐다.
+  void _resendWaitingLikes() {
     if (_disposed || _waiting.isEmpty) return;
     final waiting = [..._waiting.values];
     _waiting.clear();
@@ -257,15 +257,14 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   @override
   void dispose() {
     _disposed = true;
-    _retry?.cancel();
+    _resendTimer?.cancel();
     _failures.close();
     super.dispose();
   }
 }
 
-// [base]에서 [liked]로 바꿨을 때 보여줄 상태. 서버 값이 어긋나 있어도(눌렀는데 0개)
-// 개수가 0 아래로 보이지 않게 한다.
-LikeState _overlay(LikeState base, {required bool liked}) {
+// 서버 값이 어긋나 있어도(눌렀는데 0개) 개수가 0 아래로 보이지 않게 한다.
+LikeState _stateWithLike(LikeState base, {required bool liked}) {
   final change = liked == base.liked ? 0 : (liked ? 1 : -1);
   final count = base.likeCount + change;
   return (liked: liked, likeCount: count < 0 ? 0 : count);

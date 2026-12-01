@@ -19,28 +19,29 @@ class FirestoreLikeRepository implements LikeRepository {
 
   @override
   Future<LikeState?> setLike(String postId, {required bool liked}) async {
+    final LikeState? result;
     try {
-      final result = await _setLike(postId, liked: liked);
-      if (result != null) unawaited(_refreshCache(postId));
-      return result;
+      result = await _saveInTransaction(postId, liked: liked);
     } on FirebaseException catch (error) {
-      // 트랜잭션은 서버 연결이 필요하다. #15의 오프라인 계약대로 바꿔, 오프라인 좋아요
-      // 전송(#19)이 Firestore 코드를 몰라도 실패 이유를 구분하게 한다.
-      if (error.code == 'unavailable') throw const OfflineException();
-      // 시한 초과는 저장됐는지 모르는 상태라 거부와 구분한다(#14 addPost와 같은 계약).
-      if (error.code == 'deadline-exceeded') {
-        throw TimeoutException(error.message);
-      }
-      rethrow;
+      final connectionError = _connectionErrorOf(error);
+      if (connectionError == null) rethrow;
+      throw connectionError;
     }
+    if (result != null) unawaited(_cacheServerCopy(postId));
+    return result;
   }
 
-  // 트랜잭션은 서버에만 쓰고 기기 캐시는 바꾸지 않는다(#19). 앱을 켜 둔 동안에는 좋아요
-  // 뷰모델이 확정 값을 들고 있지만, 앱을 오프라인으로 다시 켜면 캐시만 남아 누른 글이
-  // 누르지 않은 것으로 보인다. 저장한 글과 내 좋아요를 일반 조회로 한 번 더 읽어 캐시를
-  // 서버 값으로 맞춘다. 익명 계정은 기기마다 달라 내 좋아요는 이 기기의 저장으로만 생기므로,
-  // 글을 읽을 때마다 내 좋아요를 다시 읽지 않아도 된다. 저장은 끝났으므로 실패는 무시한다.
-  Future<void> _refreshCache(String postId) async {
+  // #15·#14 계약대로 연결 없음과 저장됐는지 모르는 시한 초과를 거부와 구분한다(#19).
+  static Object? _connectionErrorOf(FirebaseException error) =>
+      switch (error.code) {
+        'unavailable' => const OfflineException(),
+        'deadline-exceeded' => TimeoutException(error.message),
+        _ => null,
+      };
+
+  // 트랜잭션은 기기 캐시를 바꾸지 않는다. 앱을 오프라인으로 다시 켜도 내 좋아요가 보이도록
+  // 저장한 글과 내 좋아요를 서버에서 한 번 더 읽어 캐시에 남긴다. 실패는 무시한다(#19).
+  Future<void> _cacheServerCopy(String postId) async {
     try {
       final post = _firestore.collection('posts').doc(postId);
       await Future.wait([
@@ -50,7 +51,7 @@ class FirestoreLikeRepository implements LikeRepository {
     } catch (_) {}
   }
 
-  Future<LikeState?> _setLike(String postId, {required bool liked}) {
+  Future<LikeState?> _saveInTransaction(String postId, {required bool liked}) {
     final post = _firestore.collection('posts').doc(postId);
     final like = post.collection('likes').doc(_userId);
 
