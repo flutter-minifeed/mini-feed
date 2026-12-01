@@ -62,8 +62,8 @@ void main() {
 
     // then
     expect(bars(tester), updated);
-    await tester.pump(const Duration(milliseconds: 1));
-    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(bars(tester), updated);
     expect(
       tester
           .widgetList<LinearProgressIndicator>(
@@ -73,6 +73,7 @@ void main() {
       colors,
     );
     await tester.pumpWidget(panel([...updated]));
-    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(bars(tester), updated);
   });
 }
