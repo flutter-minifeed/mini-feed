@@ -91,10 +91,8 @@ class FirestorePostRepository implements PostRepository {
   Future<List<Post>> _readWithLikes(
     List<DocumentReference<Map<String, dynamic>>> refs, {
     List<DocumentSnapshot<Map<String, dynamic>>>? listed,
-  }) async {
-    final result = await _firestore.runTransaction<List<Post>>((
-      transaction,
-    ) async {
+  }) {
+    return _firestore.runTransaction<List<Post>>((transaction) async {
       final posts = await Future.wait(refs.map((ref) => transaction.get(ref)));
       final likes = await Future.wait(
         refs.map((ref) => transaction.get(_myLike(ref))),
@@ -107,19 +105,6 @@ class FirestorePostRepository implements PostRepository {
             _toPost(listed[i], likedByMe: likes[i].exists),
       ];
     });
-    unawaited(_cacheMyLikes(refs));
-    return result;
-  }
-
-  // 트랜잭션으로 읽은 문서는 기기 캐시에 남지 않는다. 글은 목록·상세 조회로 캐시에 남지만
-  // 내 좋아요 문서는 남지 않아, 연결이 끊긴 뒤 캐시에서 읽으면 누른 글도 누르지 않은 것으로
-  // 보인다(#19). 일반 조회로 한 번 더 읽어 캐시에 남긴다. 화면에 쓸 값은 이미 읽었으므로 실패는 무시한다.
-  Future<void> _cacheMyLikes(
-    List<DocumentReference<Map<String, dynamic>>> refs,
-  ) async {
-    try {
-      await Future.wait(refs.map((ref) => _myLike(ref).get(_server)));
-    } catch (_) {}
   }
 
   // 목록에서 받은 글 수를 그대로 유지한다. 빼면 20개짜리 페이지가 짧아져 다음 페이지가
