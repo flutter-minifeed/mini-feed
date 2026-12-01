@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/comment_scope.dart';
+import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
 import '../viewmodels/like_view_model.dart';
 import '../viewmodels/write_view_model.dart';
@@ -48,6 +50,8 @@ class _FeedScreenState extends State<FeedScreen> {
   // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
   StreamSubscription<LikeFailureEvent>? _likeFailures;
+  // #20 상세에서 등록한 댓글의 개수를 같은 글 카드에 보여준다. 테스트처럼 위에 없을 수 있다.
+  CommentViewModel? _comments;
 
   @override
   void initState() {
@@ -64,6 +68,7 @@ class _FeedScreenState extends State<FeedScreen> {
       _likes = likes;
       _likeFailures = likes?.failures.listen(_showLikeFailure);
     }
+    _comments = CommentScope.maybeOf(context);
     final repository = RepositoryScope.of(context).postRepository;
     if (repository != _repository) {
       _repository = repository;
@@ -297,26 +302,6 @@ class _FeedScreenState extends State<FeedScreen> {
     return page;
   }
 
-  // 상세에서 등록한 댓글의 서버 확정 개수를 같은 글 카드에 넣는다(#20).
-  void _applyCommentCount(String postId, int commentCount) {
-    if (!mounted) return;
-    List<Post> patch(List<Post> posts) => [
-      for (final post in posts)
-        post.id == postId ? post.withCommentCount(commentCount) : post,
-    ];
-    final pending = _pendingPage;
-    setState(() {
-      _posts = patch(_posts);
-      // 새 글 칩을 눌러 나중에 붙일 페이지도 같은 글이 있으면 맞춰 둔다.
-      if (pending != null) {
-        _pendingPage = PostPage(
-          patch(pending.posts),
-          fromCache: pending.fromCache,
-        );
-      }
-    });
-  }
-
   // 스낵바는 앱 전체가 같이 써서 상세에서 누른 좋아요의 실패도 이 안내로 뜬다.
   // Figma 메시지 목록에 좋아요 실패 문구가 없어 게시·댓글 실패(M3·M4)와 같은 형식으로 띄운다.
   // 삭제된 글은 #21에서 M12 안내로 바꾸기 전까지 다시 시도 없이 알리기만 한다.
@@ -424,11 +409,8 @@ class _FeedScreenState extends State<FeedScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: RouteSettings(name: '/posts/${post.id}'),
-        builder: (_) => DetailScreen(
-          postId: post.id,
-          focusComment: focusComment,
-          onCommentCount: (count) => _applyCommentCount(post.id, count),
-        ),
+        builder: (_) =>
+            DetailScreen(postId: post.id, focusComment: focusComment),
       ),
     );
   }
@@ -574,9 +556,10 @@ class _FeedScreenState extends State<FeedScreen> {
             : index;
         final post = _posts[postIndex];
         final likes = _likes;
+        final liked = likes?.shown(post) ?? post;
         return PostCard(
           key: ValueKey(post.id),
-          post: likes?.shown(post) ?? post,
+          post: _comments?.shown(liked) ?? liked,
           now: now,
           highlighted: postIndex < _highlightedPostCount,
           onOpen: () => _openDetail(post),

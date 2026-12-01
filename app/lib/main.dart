@@ -10,6 +10,8 @@ import 'screens/feed_screen.dart';
 import 'screens/session_gate.dart';
 import 'service/auth/firebase_auth_service.dart';
 import 'theme/app_theme.dart';
+import 'viewmodels/comment_scope.dart';
+import 'viewmodels/comment_view_model.dart';
 import 'viewmodels/like_scope.dart';
 import 'viewmodels/like_view_model.dart';
 import 'viewmodels/write_view_model.dart';
@@ -37,14 +39,25 @@ Future<void> main() async {
             userId: author.id,
           ),
         );
+        final commentRepository = FirestoreCommentRepository(
+          firestore: firestore,
+        );
+        // 댓글 요청은 상세를 나가도 이어져서, 요청 ID와 결과를 세션에서 하나로 관리한다(#20).
+        final commentViewModel = CommentViewModelImpl(
+          repository: commentRepository,
+          author: author,
+        );
         return RepositoryScope(
           postRepository: postRepository,
-          commentRepository: FirestoreCommentRepository(firestore: firestore),
+          commentRepository: commentRepository,
           child: LikeScope(
             viewModel: likeViewModel,
-            child: MyApp(
-              createWriteViewModel: () =>
-                  WriteViewModelImpl(repository: postRepository),
+            child: CommentScope(
+              viewModel: commentViewModel,
+              child: MyApp(
+                createWriteViewModel: () =>
+                    WriteViewModelImpl(repository: postRepository),
+              ),
             ),
           ),
         );

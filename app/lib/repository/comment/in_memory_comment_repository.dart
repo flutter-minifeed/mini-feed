@@ -39,7 +39,7 @@ class InMemoryCommentRepository implements CommentRepository {
   Future<List<Comment>> getComments(String postId) async {
     // 게시글별로 골라 오래된 순으로 정렬한다. 없는 게시글이면 빈 목록이 된다.
     final result = _comments.where((c) => c.postId == postId).toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      ..sort(compareCommentsOldestFirst);
     return List.unmodifiable(result);
   }
 

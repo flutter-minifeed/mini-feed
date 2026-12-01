@@ -30,7 +30,8 @@ class CommentInput extends StatelessWidget {
   final FocusNode focusNode;
 
   /// 전송 버튼을 누르면 앞뒤 공백을 지운 댓글 내용을 넘긴다.
-  final ValueChanged<String> onSend;
+  /// null이면 등록할 곳이 없는 것이라 입력은 받되 전송 버튼을 끈다.
+  final ValueChanged<String>? onSend;
 
   /// false면 입력과 전송을 막고 연결되면 쓸 수 있다고 안내한다.
   final bool enabled;
@@ -85,13 +86,14 @@ class CommentInput extends StatelessWidget {
             valueListenable: controller,
             builder: (context, value, _) {
               final body = value.text.trim();
+              final send = onSend;
               final sendable = enabled && !sending && canSend(body);
               return IconButton(
                 icon: const Icon(Icons.send),
                 color: colors.primary,
                 tooltip: '댓글 보내기',
                 // null이면 버튼이 꺼지고 Figma의 disabledContent(38% 회색)가 된다.
-                onPressed: sendable ? () => onSend(body) : null,
+                onPressed: send != null && sendable ? () => send(body) : null,
               );
             },
           ),

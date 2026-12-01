@@ -11,7 +11,10 @@ import 'package:minifeed/models/post.dart';
 import 'package:minifeed/repository/offline_exception.dart';
 import 'package:minifeed/repository/repository_scope.dart';
 import 'package:minifeed/screens/detail_screen.dart';
+import 'package:minifeed/viewmodels/comment_scope.dart';
+import 'package:minifeed/viewmodels/comment_view_model.dart';
 import 'package:minifeed/viewmodels/write_view_model.dart';
+import 'package:minifeed/widgets/offline_banner.dart';
 
 import '../helpers/test_app.dart';
 
@@ -164,8 +167,7 @@ void main() {
 
   testWidgets('댓글을 보내면 입력이 비고 목록 끝에 붙으며 댓글 수가 서버 값으로 바뀐다', (tester) async {
     // given
-    final counts = <int>[];
-    await _openDetail(tester, onCommentCount: counts.add);
+    await _openDetail(tester);
 
     // when
     await _send(tester, '  새로 쓴 댓글  ');
@@ -179,7 +181,6 @@ void main() {
       tester.getTopLeft(find.text('새로 쓴 댓글')).dy,
       greaterThan(tester.getTopLeft(find.text('테스트 댓글')).dy),
     );
-    expect(counts, [2]);
   });
 
   testWidgets('보내는 동안 입력이 고정되고 전송 버튼이 꺼져 한 번만 등록된다', (tester) async {
@@ -276,16 +277,7 @@ void main() {
   testWidgets('상세에서 댓글을 등록하고 돌아오면 피드 카드의 댓글 수가 바뀌어 있다', (tester) async {
     // given
     final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
-    await tester.pumpWidget(
-      RepositoryScope(
-        postRepository: posts,
-        commentRepository: FakeCommentRepository(),
-        child: MyApp(
-          createWriteViewModel: () => WriteViewModelImpl(repository: posts),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openApp(tester, posts: posts, comments: FakeCommentRepository());
     await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
     await tester.pumpAndSettle();
 
@@ -301,6 +293,115 @@ void main() {
       matching: find.text('1'),
     );
     expect(count, findsOneWidget);
+  });
+
+  testWidgets('보내는 중 상세를 나갔다 다시 열면 입력이 고정돼 있고 응답이 오면 댓글이 한 번만 보인다', (tester) async {
+    // given
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = FakeCommentRepository()..blockAddUntil = Completer<void>();
+    await _openApp(tester, posts: posts, comments: comments);
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+    await _send(tester, '나갔다 와도 한 번');
+
+    // when: 응답 전에 나갔다가 다시 연다.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+
+    // then: 앞 요청을 기다리는 중이라 새 화면에서도 보낼 수 없다.
+    expect(_commentField(tester).readOnly, isTrue);
+    expect(_sendButton(tester).onPressed, isNull);
+
+    // when: 앞 요청이 저장된다.
+    comments.blockAddUntil!.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('나갔다 와도 한 번'), findsOneWidget);
+    expect(find.text('댓글 1'), findsOneWidget);
+    expect(comments.addRequestIds, hasLength(1));
+  });
+
+  testWidgets('응답이 늦어 상세를 나갔다 다시 열고 같은 내용을 보내면 같은 요청이라 한 번만 등록된다', (tester) async {
+    // given: 10초가 지나도록 답이 없어 나갔다.
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = FakeCommentRepository()..blockAddUntil = Completer<void>();
+    await _openApp(tester, posts: posts, comments: comments);
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+    await _send(tester, '늦게 간 댓글');
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // when: 다시 열어 같은 내용을 보내고, 두 요청이 모두 끝난다.
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+    await _send(tester, '늦게 간 댓글');
+    comments.blockAddUntil!.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(comments.addRequestIds, hasLength(2));
+    expect(comments.addRequestIds.toSet(), hasLength(1));
+    expect(find.text('늦게 간 댓글'), findsOneWidget); // 목록에만 남고 입력은 비었다
+    expect(find.text('댓글 1'), findsOneWidget);
+  });
+
+  testWidgets('10초가 지난 뒤 연결이 없다는 응답이 오면 오프라인 화면으로 바뀌어 입력이 막힌다', (tester) async {
+    // given
+    final comments = _OfflineCommentRepository()
+      ..blockAddUntil = Completer<void>()
+      ..addError = const OfflineException();
+    await _openDetail(tester, comments: comments);
+    await _send(tester, '늦게 끊긴 댓글');
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(_commentField(tester).enabled, isTrue);
+
+    // when
+    comments.offline = true;
+    comments.blockAddUntil!.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('오프라인이에요. 저장된 글만 보여주고 있어요.'), findsOneWidget);
+    expect(_commentField(tester).enabled, isFalse);
+    expect(_commentField(tester).controller!.text, '늦게 끊긴 댓글');
+    comments.offline = false;
+    await tester.pump(offlineRetryInterval);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('보내는 사이 상세가 오프라인으로 바뀌어도 저장되면 입력이 비고 개수가 바뀌며 연결되면 목록에 보인다', (tester) async {
+    // given: 초안을 써서 연결 확인이 예약된 채로 보내고, 응답 전에 연결이 끊긴다.
+    final comments = _OfflineCommentRepository()
+      ..blockAddUntil = Completer<void>();
+    await _openDetail(tester, comments: comments);
+    await _send(tester, '끊긴 사이 저장된 댓글');
+    comments.offline = true;
+    await tester.pump(offlineRetryInterval);
+    await tester.pumpAndSettle();
+    expect(find.text('오프라인이에요. 저장된 글만 보여주고 있어요.'), findsOneWidget);
+
+    // when: 보낸 댓글은 저장됐다.
+    comments.blockAddUntil!.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(_commentField(tester).controller!.text, isEmpty);
+    expect(find.text('댓글 2'), findsOneWidget);
+
+    // when: 연결되어 다시 읽는다.
+    comments.offline = false;
+    await tester.pump(offlineRetryInterval);
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('끊긴 사이 저장된 댓글'), findsOneWidget);
+    expect(find.text('댓글 2'), findsOneWidget);
   });
 }
 
@@ -333,7 +434,6 @@ Future<FakeCommentRepository> _openDetail(
   bool focusComment = false,
   bool hasComments = true,
   FakeCommentRepository? comments,
-  ValueChanged<int>? onCommentCount,
 }) async {
   final now = DateTime.now();
   final postRepository = FakePostRepository()
@@ -355,17 +455,43 @@ Future<FakeCommentRepository> _openDetail(
     RepositoryScope(
       postRepository: postRepository,
       commentRepository: commentRepository,
-      child: MaterialApp(
-        home: DetailScreen(
-          postId: postId,
-          focusComment: focusComment,
-          onCommentCount: onCommentCount,
+      child: CommentScope(
+        viewModel: CommentViewModelImpl(
+          repository: commentRepository,
+          author: postRepository.currentUser,
+        ),
+        child: MaterialApp(
+          home: DetailScreen(postId: postId, focusComment: focusComment),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
   return commentRepository;
+}
+
+// main.dart처럼 저장소와 댓글 뷰모델을 세션 하나로 묶어 피드부터 연다.
+Future<void> _openApp(
+  WidgetTester tester, {
+  required FakePostRepository posts,
+  required FakeCommentRepository comments,
+}) async {
+  await tester.pumpWidget(
+    RepositoryScope(
+      postRepository: posts,
+      commentRepository: comments,
+      child: CommentScope(
+        viewModel: CommentViewModelImpl(
+          repository: comments,
+          author: posts.currentUser,
+        ),
+        child: MyApp(
+          createWriteViewModel: () => WriteViewModelImpl(repository: posts),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 Future<void> _send(WidgetTester tester, String body) async {
