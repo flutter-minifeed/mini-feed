@@ -10,6 +10,7 @@ import 'package:minifeed/models/post.dart';
 import 'package:minifeed/repository/like/like_repository.dart';
 import 'package:minifeed/repository/post/post_repository.dart';
 import 'package:minifeed/repository/repository_scope.dart';
+import 'package:minifeed/theme/app_theme.dart';
 import 'package:minifeed/viewmodels/like_scope.dart';
 import 'package:minifeed/viewmodels/like_view_model.dart';
 import 'package:minifeed/viewmodels/write_view_model.dart';
@@ -104,7 +105,7 @@ Future<({FakePostRepository posts, _FakeLikeRepository likes})> _pumpFeed(
   return (posts: posts, likes: likes);
 }
 
-// Figma대로 누른 상태는 배경으로만 구분해서, 하트에 붙인 화면 낭독기 정보(눌림 여부·개수)로 확인한다.
+// 하트에 붙인 화면 낭독기 정보(눌림 여부·개수)로 확인한다. 모양은 아래 Figma 테스트에서 따로 본다.
 void _expectHeart(
   WidgetTester tester, {
   required bool liked,
@@ -292,5 +293,27 @@ void main() {
     await tester.pumpAndSettle();
     await refreshed;
     _expectHeart(tester, liked: true, count: 4);
+  });
+
+  testWidgets('누른 글의 하트는 Figma처럼 빨갛게 채워지고 누르지 않은 글은 빈 하트다', (tester) async {
+    // given
+    await _pumpFeed(tester);
+    final emptyBefore = find.descendant(
+      of: _like,
+      matching: find.byIcon(Icons.favorite_border),
+    );
+    expect(emptyBefore, findsOneWidget);
+
+    // when
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+
+    // then
+    final filled = find.descendant(
+      of: _like,
+      matching: find.byIcon(Icons.favorite),
+    );
+    expect(filled, findsOneWidget);
+    expect(IconTheme.of(tester.element(filled)).color, likeColor);
   });
 }
