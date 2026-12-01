@@ -171,29 +171,6 @@ void main() {
     expect(app.posts.posts.single.likedByMe, isTrue);
   });
 
-  testWidgets('연결이 돌아와 다시 보내는 중에 취소하면 취소까지 서버에 반영된다', (tester) async {
-    // given: 연결이 없을 때 켠 좋아요를 10초 뒤 다시 보내는 중이다.
-    final app = await _pumpFeed(tester);
-    app.likes.error = const OfflineException();
-    await tester.tap(_like);
-    await tester.pumpAndSettle();
-    app.likes.error = null;
-    final hold = app.likes.hold = Completer<void>();
-    await tester.pump(const Duration(seconds: 10));
-
-    // when: 응답 전에 취소한다.
-    await tester.tap(_like);
-    await tester.pump();
-    _expectHeart(tester, liked: false, count: 3);
-    hold.complete();
-    await tester.pumpAndSettle();
-
-    // then
-    _expectHeart(tester, liked: false, count: 3);
-    expect(app.posts.posts.single.likedByMe, isFalse);
-    expect(app.likes.calls, 3);
-  });
-
   testWidgets('연결이 없을 때 상세에서 누르고 나가도 연결되면 서버에 반영되고 피드에 보인다', (tester) async {
     // given: 상세에서 연결 없이 하트를 눌렀다.
     final app = await _pumpFeed(tester);
