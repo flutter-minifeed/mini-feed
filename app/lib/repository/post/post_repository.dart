@@ -17,10 +17,12 @@ abstract interface class PostRepository {
   /// [PostPage.fromCache]를 true로 둔다. 캐시가 비어 있으면 빈 페이지다(#15).
   Future<PostPage> getPostPage({PostCursor? after});
 
-  /// id가 같은 게시글을 돌려준다. 없는 id면 null을 돌려준다.
-  /// 서버에 연결할 수 없거나 제때 답하지 않으면 캐시에 남은 글을 돌려준다.
+  /// id가 같은 게시글과 그 출처를 돌려준다. 없는 id면 null을 돌려준다.
+  /// 서버에 연결할 수 없거나 제때 답하지 않으면 캐시에 남은 글을 돌려주고
+  /// [PostRead.fromCache]를 true로 둔다. 글은 서버에서 받았어도 내 좋아요를 캐시에서
+  /// 읽었으면 true다. 화면은 이 값으로 좋아요를 서버 값으로 믿을지 정한다(#18).
   /// 캐시에도 없으면 없는 글과 구분하도록 null 대신 `OfflineException`을 던진다(#15).
-  Future<Post?> getPostById(String id);
+  Future<PostRead?> getPostById(String id);
 
   /// 현재 사용자의 검증된 본문을 저장한다. 두 초기 카운터는 0이다.
   /// [requestId]가 있으면 게시글 ID로 쓰고, 없으면 호출마다 새 ID를 만든다.
@@ -31,6 +33,9 @@ abstract interface class PostRepository {
   /// 같은 본문을 다시 보낼 때는 같은 [requestId]를 넘긴다.
   Future<Post> addPost(String body, {String? requestId});
 }
+
+/// [PostRepository.getPostById]로 읽은 글. [fromCache]는 [PostPage.fromCache]와 같은 뜻이다.
+typedef PostRead = ({Post post, bool fromCache});
 
 /// 페이지의 마지막 글 위치. 다음 조회에 받은 값을 그대로 넘긴다.
 typedef PostCursor = ({DateTime createdAt, String postId});

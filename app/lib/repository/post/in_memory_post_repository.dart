@@ -62,7 +62,10 @@ class InMemoryPostRepository implements PostRepository {
       PostPage.fromOrderedPosts(_posts, after: after);
 
   @override
-  Future<Post?> getPostById(String id) async => _findPost(id);
+  Future<PostRead?> getPostById(String id) async {
+    final post = _findPost(id);
+    return post == null ? null : (post: post, fromCache: false);
+  }
 
   @override
   Future<Post> addPost(String body, {String? requestId}) async {
