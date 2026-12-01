@@ -323,7 +323,7 @@ class _FeedScreenState extends State<FeedScreen> {
             ? null
             : SnackBarAction(
                 label: '다시 시도',
-                onPressed: () => _likes?.toggle(failure.post),
+                onPressed: () => _likes?.retry(failure),
               ),
       ),
     );
