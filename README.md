@@ -172,6 +172,17 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target integ
 
 캡처는 `01_feed_offline`, `02_feed_reconnected`, `03_detail_offline`, `04_detail_reconnected` 4장입니다.
 
+### #19 오프라인 좋아요 확인
+
+연결을 기다리던 좋아요를 다시 보낼 때 서버가 거부하거나 그사이 글이 삭제되는 경우는 팀 서버의 규칙과 데이터를 바꿔야 재현할 수 있습니다. 그래서 USB로 연결한 실기기에서 #13과 같은 로컬 데모 에뮬레이터로 확인합니다. 검사는 앱의 Firestore 연결만 끊고 상세에서 하트를 누른 뒤 피드로 나옵니다. 에뮬레이터에서 그 글을 지운 뒤 연결을 다시 잇습니다. 이어서 다른 글의 하트를 누른 채 에뮬레이터 규칙을 쓰기 거부로 바꾸고 연결을 다시 잇습니다. 두 경우 모두 앱이 종료되지 않고 누르기 전 상태와 개수로 돌아가며 안내가 뜹니다. #13 절차대로 에뮬레이터와 데이터를 준비하고 `adb reverse`를 설정한 뒤 실행 대상과 캡처 폴더만 아래와 같이 바꿉니다.
+
+```powershell
+$env:MINIFEED_TEST_ARTIFACTS=Join-Path $env:TEMP 'minifeed-issue19-captures'
+flutter drive --no-pub --driver test_driver/feed_integration.dart --target integration_test/like_offline_device_test.dart -d <기기_ID>
+```
+
+캡처는 `01_detail_waiting`, `02_feed_waiting_after_leave`, `03_deleted_restored`, `04_offline_waiting`, `05_rejected_restored` 5장입니다. 검사가 글 하나를 지우고 규칙을 바꾸므로, 다시 실행할 때는 에뮬레이터를 다시 켜고 데이터를 다시 준비합니다.
+
 ### 코드 분석과 Firestore 규칙 검사
 
 `app/`에서 `flutter analyze`로 코드를 분석하고 `flutter test`로 위젯 테스트를 실행합니다. 두 명령은 실제 Firebase 설정 없이도 실행할 수 있습니다. Android APK를 빌드할 때는 먼저 로컬 설정을 준비합니다.
