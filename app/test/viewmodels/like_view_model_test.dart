@@ -363,6 +363,47 @@ void main() {
     ]);
   });
 
+  testWidgets('자동으로 다시 보내는 중에 취소하면 응답 뒤 취소를 이어서 보낸다', (tester) async {
+    // given: 켠 요청이 연결이 없어 기다리다가, 10초 뒤 다시 보내는 중이다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(const OfflineException());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+
+    // when: 다시 보낸 켜기의 응답 전에 취소한다.
+    viewModel.toggle(post);
+    final shown = viewModel.stateOf(post);
+    repository.replies.last.complete((liked: true, likeCount: 4));
+    await tester.pump();
+    repository.replies.last.complete((liked: false, likeCount: 3));
+    await tester.pump();
+
+    // then
+    expect(shown, (liked: false, likeCount: 3));
+    expect(repository.sent, [true, true, false]);
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
+  });
+
+  testWidgets('자동으로 다시 보내는 중에 두 번 눌러 처음 선택으로 돌아오면 더 보내지 않는다', (tester) async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(const OfflineException());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+
+    // when
+    viewModel.toggle(post);
+    viewModel.toggle(post);
+    repository.replies.last.complete((liked: true, likeCount: 4));
+    await tester.pump();
+
+    // then
+    expect(repository.sent, [true, true]);
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+  });
+
   test('기다리는 동안 글을 새로 읽으면 새로 읽은 값에 마지막 상태를 얹어 보여준다', () async {
     // given: 켠 요청이 연결이 없어 기다리는 중이다.
     final post = _post();

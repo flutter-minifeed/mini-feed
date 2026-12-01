@@ -45,7 +45,8 @@ abstract interface class LikeViewModel implements Listenable {
   /// 하트를 누르면 부른다. 같은 글을 보내는 중이면 무시한다.
   ///
   /// 연결이 없거나 시간 초과면 되돌리지 않고 기다렸다가, 10초마다 마지막으로 누른 상태만
-  /// 다시 보낸다(#19).
+  /// 다시 보낸다(#19). 다시 보내는 중에 누른 것도 마지막 상태로 남겨, 응답 뒤 보낸 것과
+  /// 다르면 이어서 보낸다.
   void toggle(Post post);
 
   /// 실패 안내에서 다시 시도를 누르면 부른다. [failure]의 보내려던 상태를 다시 보낸다.
@@ -106,6 +107,8 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
 
   // 연결을 기다리는 글: 누르기 전 글과 마지막으로 누른 상태(#19).
   final _waiting = <String, ({Post post, bool liked})>{};
+  // 다시 보내는 중인 글. 응답이 올 때까지 [_waiting]에 남겨 그동안 누른 것을 받는다.
+  final _resending = <String>{};
   Timer? _resendTimer;
 
   final _failures = StreamController<LikeFailureEvent>.broadcast();
@@ -223,20 +226,82 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     if (_disposed) return;
     _waiting[original.id] = (post: original, liked: liked);
     _finish(original);
+    _scheduleResend();
+  }
+
+  void _scheduleResend() {
     if (!(_resendTimer?.isActive ?? false)) {
       _resendTimer = Timer(_resendInterval, _resendWaitingLikes);
     }
   }
 
+  void _resendWaitingLikes() {
+    if (_disposed) return;
+    for (final postId in [..._waiting.keys]) {
+      if (_resending.add(postId)) unawaited(_resend(postId));
+    }
+  }
+
   // 앞 요청이 저장됐을 수 있어 아는 값과 같아도 보낸다. 원하는 상태를 맞추는 요청이라
   // 다시 보내도 개수는 한 번만 바뀐다.
-  void _resendWaitingLikes() {
-    if (_disposed || _waiting.isEmpty) return;
-    final waiting = [..._waiting.values];
-    _waiting.clear();
-    for (final entry in waiting) {
-      unawaited(_send(entry.post, liked: entry.liked));
+  Future<void> _resend(String postId) async {
+    final sent = _waiting[postId]!;
+    _failed.remove(postId);
+    final LikeState? result;
+    try {
+      result = await _repository.setLike(postId, liked: sent.liked);
+    } on OfflineException {
+      _keepWaiting(postId);
+      return;
+    } on TimeoutException {
+      _keepWaiting(postId);
+      return;
+    } catch (_) {
+      _finishResend(postId, sent, reason: LikeFailure.rejected);
+      return;
     }
+    _finishResend(
+      postId,
+      sent,
+      confirmed: result,
+      reason: result == null ? LikeFailure.deleted : null,
+    );
+  }
+
+  void _keepWaiting(String postId) {
+    if (_disposed) return;
+    _resending.remove(postId);
+    _scheduleResend();
+  }
+
+  // 다시 보내는 중에 눌러 마지막 상태가 보낸 것과 달라졌으면 그 상태를 이어서 보낸다.
+  // 글이 삭제됐으면 더 보낼 곳이 없어 알리고 끝낸다.
+  void _finishResend(
+    String postId,
+    ({Post post, bool liked}) sent, {
+    LikeState? confirmed,
+    LikeFailure? reason,
+  }) {
+    if (_disposed) return;
+    _resending.remove(postId);
+    final last = _waiting[postId]!;
+    if (last.liked != sent.liked && reason != LikeFailure.deleted) {
+      if (confirmed != null) {
+        _known[postId] = (state: confirmed, version: ++_clock);
+        notifyListeners();
+      }
+      _resending.add(postId);
+      unawaited(_resend(postId));
+      return;
+    }
+    _waiting.remove(postId);
+    _finish(
+      last.post,
+      confirmed: confirmed,
+      failure: reason == null
+          ? null
+          : (post: last.post, liked: last.liked, reason: reason),
+    );
   }
 
   // 확정이면 그 값을 기억하고 보내는 중 표시를 지운다. 실패면 보내는 중 표시만 지워
