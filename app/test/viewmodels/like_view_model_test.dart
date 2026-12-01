@@ -58,17 +58,55 @@ void main() {
     expect(repository.sent, [true]);
   });
 
-  test('보내는 중에 다시 누르면 응답이 올 때까지 무시한다', () {
+  test('보내는 중에 다시 누르면 바로 보이고 응답 뒤 마지막 선택을 이어서 보낸다', () async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+
+    // when: 켜기 응답 전에 끈다.
+    viewModel.toggle(post);
+    final shown = viewModel.stateOf(post);
+    repository.replies.single.complete((liked: true, likeCount: 4));
+    await _flush();
+    repository.replies.last.complete((liked: false, likeCount: 3));
+    await _flush();
+
+    // then: 한 글에는 하나씩 보내고, 마지막 선택으로 끝난다.
+    expect(shown, (liked: false, likeCount: 3));
+    expect(repository.sent, [true, false]);
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
+  });
+
+  test('보내는 중에 두 번 눌러 처음 선택으로 돌아오면 더 보내지 않는다', () async {
     // given
     final post = _post();
     viewModel.toggle(post);
 
     // when
     viewModel.toggle(post);
+    viewModel.toggle(post);
+    repository.replies.single.complete((liked: true, likeCount: 4));
+    await _flush();
 
     // then
     expect(repository.sent, [true]);
     expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+  });
+
+  test('보낸 뒤 원래대로 다시 눌렀는데 그 요청이 거부되면 안내 없이 누른 대로 둔다', () async {
+    // given: 켜기를 보낸 뒤 응답 전에 다시 껐다.
+    final post = _post();
+    viewModel.toggle(post);
+    viewModel.toggle(post);
+
+    // when
+    repository.replies.single.completeError(StateError('권한 거부'));
+    await _flush();
+
+    // then: 바라던 꺼진 상태가 서버와 같아서 더 보내거나 알리지 않는다.
+    expect(failures, isEmpty);
+    expect(repository.sent, [true]);
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
   });
 
   test('저장되면 화면이 가진 글이 누르기 전 값이어도 확정 값이 보인다', () async {
@@ -361,6 +399,28 @@ void main() {
     expect(failures, [
       (post: post, liked: true, reason: LikeFailure.deleted),
     ]);
+  });
+
+  testWidgets('자동으로 다시 보내는 중에 취소하면 응답 뒤 취소를 이어서 보낸다', (tester) async {
+    // given: 켠 요청이 연결이 없어 기다리다가, 10초 뒤 다시 보내는 중이다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(const OfflineException());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+
+    // when: 다시 보낸 켜기의 응답 전에 취소한다.
+    viewModel.toggle(post);
+    final shown = viewModel.stateOf(post);
+    repository.replies.last.complete((liked: true, likeCount: 4));
+    await tester.pump();
+    repository.replies.last.complete((liked: false, likeCount: 3));
+    await tester.pump();
+
+    // then
+    expect(shown, (liked: false, likeCount: 3));
+    expect(repository.sent, [true, true, false]);
+    expect(viewModel.stateOf(post), (liked: false, likeCount: 3));
   });
 
   test('기다리는 동안 글을 새로 읽으면 새로 읽은 값에 마지막 상태를 얹어 보여준다', () async {

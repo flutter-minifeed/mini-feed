@@ -37,19 +37,19 @@ typedef LikeReadTicket = int;
 ///
 /// 앱 전체에서 하나만 만들어 [LikeScope]로 나눠 준다.
 abstract interface class LikeViewModel implements Listenable {
-  /// [post]를 그릴 때 쓸 좋아요 상태. 보내는 중이면 누른 뒤 상태를, 아니면 이 객체가 아는
-  /// 마지막 값을, 처음 보는 글이면 [post]의 값을 돌려준다. 연결을 기다리는 글은 그 값에
-  /// 마지막으로 누른 상태를 얹는다(#19).
+  /// [post]를 그릴 때 쓸 좋아요 상태. 이 객체가 아는 마지막 값(처음 보는 글이면 [post]의
+  /// 값)에, 서버가 아직 확정하지 않은 마지막으로 누른 상태를 얹는다.
   LikeState stateOf(Post post);
 
-  /// 하트를 누르면 부른다. 같은 글을 보내는 중이면 무시한다.
+  /// 하트를 누르면 부른다. 화면에는 바로 반영하고, 한 글에는 한 번에 요청 하나만 보낸다.
   ///
-  /// 연결이 없거나 시간 초과면 되돌리지 않고 기다렸다가, 10초마다 마지막으로 누른 상태만
-  /// 다시 보낸다(#19).
+  /// 보내는 중에 누르면 응답을 기다렸다가, 마지막으로 누른 상태가 확정 값과 다를 때만
+  /// 이어서 보낸다. 연결이 없거나 시간 초과면 되돌리지 않고 기다렸다가, 10초마다 마지막으로
+  /// 누른 상태만 다시 보낸다(#19).
   void toggle(Post post);
 
   /// 실패 안내에서 다시 시도를 누르면 부른다. [failure]의 보내려던 상태를 다시 보낸다.
-  /// 같은 글을 보내는 중이거나, 그 실패 뒤 같은 글을 다시 보냈거나, 연결을 기다리는 중이면
+  /// 같은 글을 보내는 중이거나, 그 실패 뒤 같은 글을 다시 눌렀거나, 연결을 기다리는 중이면
   /// 무시한다.
   void retry(LikeFailureEvent failure);
 
@@ -84,6 +84,9 @@ extension LikeShownPost on LikeViewModel {
   }
 }
 
+// 마지막으로 누른 상태와 누르기 전 글.
+typedef _Pressed = ({Post post, bool liked});
+
 // 서버에서 확인한 좋아요와 그 시점. [version]은 확정·읽기 시작 순서를 비교하는 순번이다.
 typedef _Known = ({LikeState state, int version});
 
@@ -95,17 +98,20 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
 
   final LikeRepository _repository;
 
-  // 보내는 중인 글과, 그동안 화면에 보여줄 누른 뒤 상태.
-  final _sending = <String, LikeState>{};
-
   // 글 ID별로 서버가 확정했거나 서버에서 읽은 마지막 좋아요.
   final _known = <String, _Known>{};
 
   // 글 ID별 마지막 실패. 같은 글을 다시 보내면 지워서, 그 전 실패 안내의 다시 시도를 무시한다.
   final _failed = <String, LikeFailureEvent>{};
 
-  // 연결을 기다리는 글: 누르기 전 글과 마지막으로 누른 상태(#19).
-  final _waiting = <String, ({Post post, bool liked})>{};
+  // 서버가 아직 확정하지 않은 마지막으로 누른 상태와, 실패를 알릴 때 넘길 누르기 전 글.
+  final _pressed = <String, _Pressed>{};
+
+  // 응답을 기다리는 글. 한 글에는 요청을 하나만 보낸다.
+  final _inFlight = <String>{};
+
+  // 연결이 없거나 시간 초과로 다시 보내기를 기다리는 글(#19).
+  final _waiting = <String>{};
   Timer? _resendTimer;
 
   final _failures = StreamController<LikeFailureEvent>.broadcast();
@@ -118,18 +124,15 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   Stream<LikeFailureEvent> get failures => _failures.stream;
 
   @override
-  LikeState stateOf(Post post) =>
-      _sending[post.id] ?? _withWaitingLike(post.id, _lastKnownState(post));
+  LikeState stateOf(Post post) {
+    final lastKnown = _lastKnownState(post);
+    final pressed = _pressed[post.id];
+    if (pressed == null) return lastKnown;
+    return _stateWithLike(lastKnown, liked: pressed.liked);
+  }
 
   LikeState _lastKnownState(Post post) =>
       _known[post.id]?.state ?? _stateOf(post);
-
-  // 아는 마지막 값에 얹어서, 기다리는 동안 새로 읽은 다른 사용자의 좋아요도 보인다.
-  LikeState _withWaitingLike(String postId, LikeState lastKnown) {
-    final waiting = _waiting[postId];
-    if (waiting == null) return lastKnown;
-    return _stateWithLike(lastKnown, liked: waiting.liked);
-  }
 
   @override
   LikeReadTicket startRead() => ++_clock;
@@ -160,69 +163,100 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   }
 
   @override
-  Future<void> toggle(Post post) async {
-    if (_disposed || _sending.containsKey(post.id)) return;
-    if (_waiting.containsKey(post.id)) {
-      _flipWaitingLike(post.id);
-      return;
-    }
-    await _send(post, liked: !_lastKnownState(post).liked);
-  }
-
-  void _flipWaitingLike(String postId) {
-    final waiting = _waiting[postId]!;
-    _waiting[postId] = (post: waiting.post, liked: !waiting.liked);
+  void toggle(Post post) {
+    if (_disposed) return;
+    _pressed[post.id] = (
+      post: _pressed[post.id]?.post ?? post,
+      liked: !stateOf(post).liked,
+    );
     notifyListeners();
+    _sendLastPressed(post.id);
   }
 
   @override
-  Future<void> retry(LikeFailureEvent failure) async {
-    final post = failure.post;
+  void retry(LikeFailureEvent failure) {
+    final postId = failure.post.id;
     if (_disposed ||
-        _sending.containsKey(post.id) ||
-        _waiting.containsKey(post.id) ||
-        _failed[post.id] != failure) {
+        _inFlight.contains(postId) ||
+        _waiting.contains(postId) ||
+        _failed[postId] != failure) {
       return;
     }
-    await _send(post, liked: failure.liked);
+    _pressed[postId] = (post: failure.post, liked: failure.liked);
+    notifyListeners();
+    _sendLastPressed(postId);
   }
 
-  Future<void> _send(Post post, {required bool liked}) async {
-    _failed.remove(post.id);
-    _sending[post.id] = _stateWithLike(_lastKnownState(post), liked: liked);
-    notifyListeners();
+  // 응답을 기다리거나 연결을 기다리는 중이면, 그 결과를 본 뒤 마지막 상태를 보낸다.
+  void _sendLastPressed(String postId) {
+    final pressed = _pressed[postId];
+    if (pressed == null ||
+        _inFlight.contains(postId) ||
+        _waiting.contains(postId)) {
+      return;
+    }
+    unawaited(_send(postId, pressed));
+  }
 
+  Future<void> _send(String postId, _Pressed sent) async {
+    _failed.remove(postId);
+    _inFlight.add(postId);
     final LikeState? result;
     try {
-      result = await _repository.setLike(post.id, liked: liked);
+      result = await _repository.setLike(postId, liked: sent.liked);
     } on OfflineException {
-      _waitForConnection(post, liked: liked);
+      _waitForConnection(postId);
       return;
     } on TimeoutException {
-      _waitForConnection(post, liked: liked);
+      _waitForConnection(postId);
       return;
     } catch (_) {
-      _finish(
-        post,
-        failure: (post: post, liked: liked, reason: LikeFailure.rejected),
-      );
+      _finishFailed(postId, sent, LikeFailure.rejected);
       return;
     }
     if (result == null) {
-      _finish(
-        post,
-        failure: (post: post, liked: liked, reason: LikeFailure.deleted),
-      );
+      _finishFailed(postId, sent, LikeFailure.deleted);
+    } else {
+      _finishConfirmed(postId, result);
+    }
+  }
+
+  void _finishConfirmed(String postId, LikeState confirmed) {
+    if (_disposed) return;
+    _inFlight.remove(postId);
+    _known[postId] = (state: confirmed, version: ++_clock);
+    if (_pressed[postId]?.liked == confirmed.liked) _pressed.remove(postId);
+    notifyListeners();
+    _sendLastPressed(postId);
+  }
+
+  // 보낸 뒤 다시 누르지 않았으면 누르기 전 값으로 되돌리고 알린다. 그사이 반대로 눌렀다면
+  // 그 선택을 따른다. 삭제된 글은 더 보낼 곳이 없어 언제나 알린다.
+  void _finishFailed(String postId, _Pressed sent, LikeFailure reason) {
+    if (_disposed) return;
+    _inFlight.remove(postId);
+    final pressed = _pressed[postId]!;
+    final changedMind = pressed.liked != sent.liked;
+    if (changedMind && reason == LikeFailure.rejected) {
+      if (pressed.liked == _lastKnownState(pressed.post).liked) {
+        _pressed.remove(postId);
+      }
+      notifyListeners();
+      _sendLastPressed(postId);
       return;
     }
-    _finish(post, confirmed: result);
+    _pressed.remove(postId);
+    notifyListeners();
+    final failure = (post: pressed.post, liked: pressed.liked, reason: reason);
+    _failed[postId] = failure;
+    _failures.add(failure);
   }
 
   // 저장됐는지 모르므로 되돌리지 않는다.
-  void _waitForConnection(Post original, {required bool liked}) {
+  void _waitForConnection(String postId) {
     if (_disposed) return;
-    _waiting[original.id] = (post: original, liked: liked);
-    _finish(original);
+    _inFlight.remove(postId);
+    _waiting.add(postId);
     if (!(_resendTimer?.isActive ?? false)) {
       _resendTimer = Timer(_resendInterval, _resendWaitingLikes);
     }
@@ -231,27 +265,10 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   // 앞 요청이 저장됐을 수 있어 아는 값과 같아도 보낸다. 원하는 상태를 맞추는 요청이라
   // 다시 보내도 개수는 한 번만 바뀐다.
   void _resendWaitingLikes() {
-    if (_disposed || _waiting.isEmpty) return;
-    final waiting = [..._waiting.values];
-    _waiting.clear();
-    for (final entry in waiting) {
-      unawaited(_send(entry.post, liked: entry.liked));
-    }
-  }
-
-  // 확정이면 그 값을 기억하고 보내는 중 표시를 지운다. 실패면 보내는 중 표시만 지워
-  // 누르기 전에 알던 값으로 돌아가게 한다.
-  void _finish(Post post, {LikeState? confirmed, LikeFailureEvent? failure}) {
     if (_disposed) return;
-    if (confirmed != null) {
-      _known[post.id] = (state: confirmed, version: ++_clock);
-    }
-    _sending.remove(post.id);
-    notifyListeners();
-    if (failure != null) {
-      _failed[post.id] = failure;
-      _failures.add(failure);
-    }
+    final waiting = [..._waiting];
+    _waiting.clear();
+    waiting.forEach(_sendLastPressed);
   }
 
   @override
