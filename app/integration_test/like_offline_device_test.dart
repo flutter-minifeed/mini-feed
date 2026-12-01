@@ -117,7 +117,10 @@ void main() {
     // when: 연결을 끊고 다른 글의 하트를 누른다.
     await connection.cut();
     final like45 = find.byKey(const ValueKey('like-fixture-45'));
-    await tester.ensureVisible(like45);
+    // 앞에서 44번 글을 맨 위로 올려서, 45번 글은 화면 밖에 미리 그려 둔 영역에 있다.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('like-fixture-45'), skipOffstage: false),
+    );
     await _settle(tester);
     await tester.tap(like45);
     await _settle(tester);
