@@ -58,22 +58,25 @@ class FirestorePostRepository implements PostRepository {
   }
 
   @override
-  Future<Post?> getPostById(String id) async {
+  Future<PostRead?> getPostById(String id) async {
     // 목록과 같이 글을 먼저 #15 순서(서버 → 캐시)로 읽어 오프라인 판단을 그대로 따른다.
     // 트랜잭션은 SDK의 연결 끊김 상태를 일반 조회처럼 따르지 않아, 서버에서 읽혔을 때만 쓴다.
     final snapshot = await _serverOrCache(_posts.doc(id).get);
     if (!snapshot.exists) return null;
     if (!snapshot.metadata.isFromCache) {
       try {
-        return (await _readWithLikes([snapshot.reference])).firstOrNull;
+        final post = (await _readWithLikes([snapshot.reference])).firstOrNull;
+        return post == null ? null : (post: post, fromCache: false);
       } on FirebaseException catch (error) {
         if (!_isServerUnreachable(error)) rethrow;
       }
     }
-    return _toPost(
+    // 글을 캐시에서 읽었거나, 서버에서 읽었어도 좋아요를 캐시에서 읽었으면 캐시 결과로 알린다.
+    final post = _toPost(
       snapshot,
       likedByMe: await _isLikedInCache(snapshot.reference),
     );
+    return (post: post, fromCache: true);
   }
 
   // likedByMe는 공용 게시글 필드가 아니라 내 좋아요 문서가 있는지로 정한다(#18).
@@ -168,7 +171,12 @@ class FirestorePostRepository implements PostRepository {
   }
 
   @override
-  Future<Post> addPost(String body, {String? requestId}) async {
+  Future<Post> addPost(
+    String body, {
+    String? requestId,
+    List<String> tags = const [],
+  }) async {
+    final savedTags = List<String>.unmodifiable(tags);
     final ref = _posts.doc(requestId);
     try {
       // 같은 문서를 동시에 읽고 생성해도 커밋은 한 번만 성공한다.
@@ -188,6 +196,7 @@ class FirestorePostRepository implements PostRepository {
           'nickName': currentUser.nickName,
           'colorIndex': currentUser.colorIndex,
           'body': body,
+          if (savedTags.isNotEmpty) 'tags': savedTags,
           'createdAt': FieldValue.serverTimestamp(),
           'likeCount': 0,
           'commentCount': 0,
@@ -196,7 +205,12 @@ class FirestorePostRepository implements PostRepository {
       });
 
       if (existing != null) {
-        return checkSameRequest(existing, author: currentUser, body: body);
+        return checkSameRequest(
+          existing,
+          author: currentUser,
+          body: body,
+          tags: savedTags,
+        );
       }
 
       // 최초 생성은 서버가 확정한 작성 시각까지 읽고 나서 성공으로 반환한다.
@@ -231,6 +245,7 @@ Post _toPost(
       colorIndex: data['colorIndex'] as int,
     ),
     body: data['body'] as String,
+    tags: (data['tags'] as List?)?.cast<String>() ?? const [],
     createdAt: (data['createdAt'] as Timestamp).toDate().toLocal(),
     likeCount: data['likeCount'] as int,
     commentCount: data['commentCount'] as int,

@@ -5,9 +5,12 @@ import 'package:flutter/foundation.dart';
 import '../models/post.dart';
 import '../repository/like/like_repository.dart';
 
-/// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 글과 이유.
-/// [post]는 누르기 전 글이라, 다시 시도할 때 그대로 [LikeViewModel.toggle]에 넘긴다.
-typedef LikeFailureEvent = ({Post post, LikeFailure reason});
+/// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 글, 보내려던 상태와 이유.
+/// 다시 시도할 때 이 값을 그대로 [LikeViewModel.retry]에 넘긴다.
+///
+/// 다시 시도가 하트를 뒤집지 않고 [liked]를 보내야, 안내가 떠 있는 사이 하트를 직접 눌러
+/// 바뀐 상태를 되돌리지 않는다.
+typedef LikeFailureEvent = ({Post post, bool liked, LikeFailure reason});
 
 /// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 이유. 화면은 이 값으로 안내 문구를 고른다.
 enum LikeFailure {
@@ -36,6 +39,10 @@ abstract interface class LikeViewModel implements Listenable {
 
   /// 하트를 누르면 부른다. 같은 글을 보내는 중이면 무시한다.
   void toggle(Post post);
+
+  /// 실패 안내에서 다시 시도를 누르면 부른다. [failure]의 보내려던 상태를 다시 보낸다.
+  /// 같은 글을 보내는 중이거나, 그 실패 뒤 같은 글을 다시 보냈으면 오래된 안내라 무시한다.
+  void retry(LikeFailureEvent failure);
 
   /// 화면이 글을 읽기 시작할 때 부른다. 받은 순번을 읽은 뒤 [applyRead]에 넘긴다.
   LikeReadTicket startRead();
@@ -85,6 +92,9 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   // 글 ID별로 서버가 확정했거나 서버에서 읽은 마지막 좋아요.
   final _known = <String, _Known>{};
 
+  // 글 ID별 마지막 실패. 같은 글을 다시 보내면 지워서, 그 전 실패 안내의 다시 시도를 무시한다.
+  final _failed = <String, LikeFailureEvent>{};
+
   final _failures = StreamController<LikeFailureEvent>.broadcast();
 
   // 확정과 읽기 시작에 차례로 붙이는 순번.
@@ -130,10 +140,26 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   Future<void> toggle(Post post) async {
     if (_disposed || _sending.containsKey(post.id)) return;
     // 화면이 가진 글이 아니라 이 객체가 아는 마지막 값에서 뒤집는다.
+    await _send(post, liked: !stateOf(post).liked);
+  }
+
+  @override
+  Future<void> retry(LikeFailureEvent failure) async {
+    final post = failure.post;
+    if (_disposed ||
+        _sending.containsKey(post.id) ||
+        _failed[post.id] != failure) {
+      return;
+    }
+    await _send(post, liked: failure.liked);
+  }
+
+  Future<void> _send(Post post, {required bool liked}) async {
+    _failed.remove(post.id);
     final current = stateOf(post);
-    final liked = !current.liked;
     // 서버 값이 어긋나 있어도(눌렀는데 0개) 개수가 0 아래로 보이지 않게 한다.
-    final count = current.likeCount + (liked ? 1 : -1);
+    final change = liked == current.liked ? 0 : (liked ? 1 : -1);
+    final count = current.likeCount + change;
     _sending[post.id] = (liked: liked, likeCount: count < 0 ? 0 : count);
     notifyListeners();
 
@@ -141,11 +167,17 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     try {
       result = await _repository.setLike(post.id, liked: liked);
     } catch (_) {
-      _finish(post, failure: LikeFailure.rejected);
+      _finish(
+        post,
+        failure: (post: post, liked: liked, reason: LikeFailure.rejected),
+      );
       return;
     }
     if (result == null) {
-      _finish(post, failure: LikeFailure.deleted);
+      _finish(
+        post,
+        failure: (post: post, liked: liked, reason: LikeFailure.deleted),
+      );
       return;
     }
     _finish(post, confirmed: result);
@@ -153,14 +185,17 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
 
   // 확정이면 그 값을 기억하고 보내는 중 표시를 지운다. 실패면 보내는 중 표시만 지워
   // 누르기 전에 알던 값으로 돌아가게 한다.
-  void _finish(Post post, {LikeState? confirmed, LikeFailure? failure}) {
+  void _finish(Post post, {LikeState? confirmed, LikeFailureEvent? failure}) {
     if (_disposed) return;
     if (confirmed != null) {
       _known[post.id] = (state: confirmed, version: ++_clock);
     }
     _sending.remove(post.id);
     notifyListeners();
-    if (failure != null) _failures.add((post: post, reason: failure));
+    if (failure != null) {
+      _failed[post.id] = failure;
+      _failures.add(failure);
+    }
   }
 
   @override

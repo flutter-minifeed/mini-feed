@@ -58,7 +58,7 @@ void main() {
     final comments = await b.comments.getComments('fixture-45');
     expect(comments.map((comment) => comment.id).last, 'issue20-first');
     expect(comments, hasLength(3));
-    expect((await b.posts.getPostById('fixture-45'))?.commentCount, 3);
+    expect((await b.posts.getPostById('fixture-45'))?.post.commentCount, 3);
   });
 
   test('같은 요청 ID로 다시 보내면 같은 댓글을 돌려주고 개수를 늘리지 않는다', () async {
@@ -103,7 +103,7 @@ void main() {
 
     // then
     await expectLater(request, throwsArgumentError);
-    expect((await b.posts.getPostById('fixture-37'))?.commentCount, 1);
+    expect((await b.posts.getPostById('fixture-37'))?.post.commentCount, 1);
   });
 
   test('두 기기가 동시에 댓글을 등록하면 둘 다 저장되고 개수가 2가 된다', () async {
@@ -129,7 +129,7 @@ void main() {
       comments.map((comment) => comment.id),
       unorderedEquals(['issue20-concurrent-a', 'issue20-concurrent-b']),
     );
-    expect((await b.posts.getPostById('fixture-36'))?.commentCount, 2);
+    expect((await b.posts.getPostById('fixture-36'))?.post.commentCount, 2);
   });
 
   test('서버가 201자 댓글을 거부하면 오류가 전달되고 목록과 개수가 그대로다', () async {
@@ -153,7 +153,7 @@ void main() {
       ),
     );
     expect(await b.comments.getComments('fixture-35'), isEmpty);
-    expect((await b.posts.getPostById('fixture-35'))?.commentCount, 0);
+    expect((await b.posts.getPostById('fixture-35'))?.post.commentCount, 0);
   });
 
   test('없는 게시글에 댓글을 보내면 null을 돌려준다', () async {
