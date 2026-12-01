@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:minifeed/ai/topic_analyzer.dart';
+import 'package:minifeed/ai/topic_analysis.dart';
 
 const _topicColors = [
   Color(0xff64748b),
