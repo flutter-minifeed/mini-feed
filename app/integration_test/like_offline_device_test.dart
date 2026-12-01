@@ -11,6 +11,8 @@ import 'package:minifeed/main.dart';
 import 'package:minifeed/models/author.dart';
 import 'package:minifeed/repository/comment/firestore_comment_repository.dart';
 import 'package:minifeed/repository/like/firestore_like_repository.dart';
+import 'package:minifeed/repository/like/like_repository.dart';
+import 'package:minifeed/repository/offline_exception.dart';
 import 'package:minifeed/repository/post/firestore_post_repository.dart';
 import 'package:minifeed/repository/repository_scope.dart';
 import 'package:minifeed/service/auth/firebase_auth_service.dart';
@@ -42,10 +44,17 @@ void main() {
     tester,
   ) async {
     // given: seed-repository-fixtures.mjs로 좋아요 0인 글 45개를 준비했다.
-    // 비행기 모드를 켜도 adb reverse 연결은 유지되므로 앱 쪽 연결만 disableNetwork로 끊는다.
+    // 비행기 모드를 켜도 adb reverse 연결은 유지되므로 [_Connection]으로 앱 쪽 연결만 끊는다.
     final reader = await _openClient('issue19-reader');
+    final likes = _SwitchableLikeRepository(
+      FirestoreLikeRepository(
+        firestore: reader.firestore,
+        userId: reader.author.id,
+      ),
+    );
+    final connection = _Connection(reader.firestore, likes);
     addTearDown(() async {
-      await reader.firestore.enableNetwork();
+      await connection.restore();
       await reader.auth.signOut();
       await reader.firestore.terminate();
     });
@@ -60,12 +69,7 @@ void main() {
           firestore: reader.firestore,
         ),
         child: LikeScope(
-          viewModel: LikeViewModelImpl(
-            repository: FirestoreLikeRepository(
-              firestore: reader.firestore,
-              userId: reader.author.id,
-            ),
-          ),
+          viewModel: LikeViewModelImpl(repository: likes),
           child: MyApp(
             createWriteViewModel: () => WriteViewModelImpl(repository: posts),
           ),
@@ -77,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // when: 연결을 끊고 상세에서 하트를 누른 뒤 바로 피드로 나온다.
-    await reader.firestore.disableNetwork();
+    await connection.cut();
     final body44 = find.byKey(const ValueKey('body-fixture-44'));
     await tester.ensureVisible(body44);
     await _settle(tester);
@@ -100,7 +104,7 @@ void main() {
       'DELETE',
       '/v1/projects/$_project/databases/(default)/documents/posts/fixture-44',
     );
-    await reader.firestore.enableNetwork();
+    await connection.restore();
     await _waitFor(tester, find.text(_deleted));
 
     // then: 누르기 전 상태로 돌아가며 삭제를 알린다.
@@ -111,7 +115,7 @@ void main() {
     debugPrint('[#19] leave detail -> post deleted -> restored');
 
     // when: 연결을 끊고 다른 글의 하트를 누른다.
-    await reader.firestore.disableNetwork();
+    await connection.cut();
     final like45 = find.byKey(const ValueKey('like-fixture-45'));
     await tester.ensureVisible(like45);
     await _settle(tester);
@@ -131,7 +135,7 @@ void main() {
         ],
       },
     });
-    await reader.firestore.enableNetwork();
+    await connection.restore();
     await _waitFor(tester, find.text(_rejected));
 
     // then: 누르기 전 상태와 개수로 돌아가고 알린다.
@@ -141,6 +145,38 @@ void main() {
     await binding.takeScreenshot('05_rejected_restored');
     debugPrint('[#19] rules deny resend -> restored with notice');
   }, timeout: const Timeout(Duration(minutes: 3)));
+}
+
+// disableNetwork는 읽기만 막고 좋아요 트랜잭션은 그대로 서버에 보낸다. 끊긴 동안에는
+// Firestore 저장소가 연결 없음에서 던지는 OfflineException을 대신 던진다.
+class _SwitchableLikeRepository implements LikeRepository {
+  _SwitchableLikeRepository(this._server);
+
+  final LikeRepository _server;
+  bool offline = false;
+
+  @override
+  Future<LikeState?> setLike(String postId, {required bool liked}) async {
+    if (offline) throw const OfflineException();
+    return _server.setLike(postId, liked: liked);
+  }
+}
+
+class _Connection {
+  _Connection(this._firestore, this._likes);
+
+  final FirebaseFirestore _firestore;
+  final _SwitchableLikeRepository _likes;
+
+  Future<void> cut() async {
+    _likes.offline = true;
+    await _firestore.disableNetwork();
+  }
+
+  Future<void> restore() async {
+    _likes.offline = false;
+    await _firestore.enableNetwork();
+  }
 }
 
 Finder _heart(String postId, IconData icon) => find.descendant(
