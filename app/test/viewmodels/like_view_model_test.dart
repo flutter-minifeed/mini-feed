@@ -118,6 +118,29 @@ void main() {
     expect(viewModel.stateOf(post), (liked: true, likeCount: 6));
   });
 
+  test('같은 값을 다시 읽은 뒤에는 그보다 먼저 시작한 조회가 늦게 와도 덮지 못한다', () {
+    // given: 서버에서 읽은 값을 알고 있고, 조회 두 개가 차례로 시작한다.
+    final first = viewModel.startRead();
+    viewModel.applyRead(
+      first,
+      [_post(liked: true, likeCount: 4)],
+      fromServer: true,
+    );
+    final older = viewModel.startRead();
+    final newer = viewModel.startRead();
+
+    // when: 나중 조회가 같은 값으로 먼저 오고, 앞 조회가 옛 값으로 늦게 온다.
+    viewModel.applyRead(
+      newer,
+      [_post(liked: true, likeCount: 4)],
+      fromServer: true,
+    );
+    viewModel.applyRead(older, [_post()], fromServer: true);
+
+    // then
+    expect(viewModel.stateOf(_post()), (liked: true, likeCount: 4));
+  });
+
   test('캐시에서 읽은 글은 서버에서 확인한 내 선택을 바꾸지 않는다', () {
     // given: 온라인에서 내가 누른 글을 확인했다.
     final online = viewModel.startRead();
