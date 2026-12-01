@@ -576,7 +576,7 @@ class _ReadOverrideRepository implements PostRepository {
       PostPage.fromOrderedPosts(await read(), after: after);
 
   @override
-  Future<Post?> getPostById(String id) => original.getPostById(id);
+  Future<PostRead?> getPostById(String id) => original.getPostById(id);
 
   @override
   Future<Post> addPost(String body, {String? requestId}) =>

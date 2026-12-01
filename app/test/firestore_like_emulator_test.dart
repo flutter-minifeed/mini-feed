@@ -49,8 +49,8 @@ void main() {
 
     // then
     expect(state, (liked: true, likeCount: 1));
-    final mine = await a.posts.getPostById('fixture-45');
-    final other = await b.posts.getPostById('fixture-45');
+    final mine = (await a.posts.getPostById('fixture-45'))?.post;
+    final other = (await b.posts.getPostById('fixture-45'))?.post;
     expect((mine?.likedByMe, mine?.likeCount), (true, 1));
     expect((other?.likedByMe, other?.likeCount), (false, 1));
   });
@@ -64,7 +64,7 @@ void main() {
 
     // then
     expect(state, (liked: true, likeCount: 1));
-    expect((await b.posts.getPostById('fixture-44'))?.likeCount, 1);
+    expect(((await b.posts.getPostById('fixture-44'))?.post)?.likeCount, 1);
   });
 
   test('좋아요를 취소하면 개수가 돌아오고 다시 취소해도 0 아래로 내려가지 않는다', () async {
@@ -78,7 +78,7 @@ void main() {
     // then
     expect(cancelled, (liked: false, likeCount: 0));
     expect(again, (liked: false, likeCount: 0));
-    final post = await a.posts.getPostById('fixture-43');
+    final post = (await a.posts.getPostById('fixture-43'))?.post;
     expect((post?.likedByMe, post?.likeCount), (false, 0));
   });
 
@@ -90,8 +90,8 @@ void main() {
     ]);
 
     // then
-    final mine = await a.posts.getPostById('fixture-42');
-    final other = await b.posts.getPostById('fixture-42');
+    final mine = (await a.posts.getPostById('fixture-42'))?.post;
+    final other = (await b.posts.getPostById('fixture-42'))?.post;
     expect((mine?.likedByMe, mine?.likeCount), (true, 2));
     expect((other?.likedByMe, other?.likeCount), (true, 2));
   });
@@ -111,8 +111,8 @@ void main() {
     ]);
 
     // then
-    final mine = await a.posts.getPostById('fixture-41');
-    final other = await b.posts.getPostById('fixture-41');
+    final mine = (await a.posts.getPostById('fixture-41'))?.post;
+    final other = (await b.posts.getPostById('fixture-41'))?.post;
     expect((mine?.likedByMe, mine?.likeCount), (true, 1));
     expect((other?.likedByMe, other?.likeCount), (false, 1));
   });
@@ -133,7 +133,7 @@ void main() {
     expect(likedIn(other, 'fixture-40'), isFalse);
     // 페이지 조회와 단건 조회가 같은 글에 같은 선택 상태를 보여 준다.
     for (final post in mine.posts) {
-      final single = await a.posts.getPostById(post.id);
+      final single = (await a.posts.getPostById(post.id))?.post;
       expect(post.likedByMe, single?.likedByMe, reason: post.id);
     }
   });
@@ -154,7 +154,7 @@ void main() {
     Future<void> read() async {
       for (var i = 0; i < 10; i++) {
         final post = i.isEven
-            ? await a.posts.getPostById(postId)
+            ? (await a.posts.getPostById(postId))?.post
             : (await a.posts.getPostPage()).posts.firstWhere(
                 (post) => post.id == postId,
               );

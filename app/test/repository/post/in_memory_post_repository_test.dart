@@ -39,7 +39,7 @@ void main() {
     final target = (await repository.getPosts())[10];
 
     // when
-    final found = await repository.getPostById(target.id);
+    final found = (await repository.getPostById(target.id))?.post;
 
     // then
     expect(found, same(target));
@@ -50,7 +50,7 @@ void main() {
     final repository = await _loadPosts();
 
     // when
-    final found = await repository.getPostById('post-none');
+    final found = (await repository.getPostById('post-none'))?.post;
 
     // then
     expect(found, isNull);
@@ -99,7 +99,7 @@ void main() {
     final posts = await repository.getPosts();
     expect(posts, hasLength(51));
     expect(posts.first, same(added));
-    expect(await repository.getPostById(added.id), same(added));
+    expect((await repository.getPostById(added.id))?.post, same(added));
   });
 
   test('새 글을 여러 번 추가하면 기존 글과 겹치지 않는 ID가 붙는다', () async {
