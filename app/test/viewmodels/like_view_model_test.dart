@@ -175,6 +175,41 @@ void main() {
     ]);
   });
 
+  test('실패한 뒤 하트를 직접 눌러 저장되면 남아 있던 실패 안내의 다시 시도는 무시한다', () async {
+    // given: 켜기가 실패하고, 안내가 떠 있는 사이 하트를 다시 눌러 켜기가 저장됐다.
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(StateError('일시 오류'));
+    await _flush();
+    viewModel.toggle(post);
+    repository.replies.last.complete((liked: true, likeCount: 4));
+    await _flush();
+
+    // when: 남아 있던 안내의 다시 시도를 누른다.
+    viewModel.retry(failures.single);
+
+    // then: 다시 보내지 않고 저장된 상태를 유지한다.
+    expect(repository.sent, [true, true]);
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+  });
+
+  test('실패 안내의 다시 시도는 하트를 뒤집지 않고 보내려던 상태를 보낸다', () async {
+    // given
+    final post = _post();
+    viewModel.toggle(post);
+    repository.replies.single.completeError(StateError('일시 오류'));
+    await _flush();
+
+    // when
+    viewModel.retry(failures.single);
+    repository.replies.last.complete((liked: true, likeCount: 4));
+    await _flush();
+
+    // then
+    expect(repository.sent, [true, true]);
+    expect(viewModel.stateOf(post), (liked: true, likeCount: 4));
+  });
+
   test('보내는 사이 글이 삭제되면 누르기 전 상태로 돌아가고 삭제를 알린다', () async {
     // given
     final post = _post(liked: true, likeCount: 1);

@@ -37,23 +37,35 @@ class FakePostRepository implements PostRepository {
   }
 
   @override
-  Future<Post?> getPostById(String id) async =>
-      posts.where((post) => post.id == id).firstOrNull;
+  Future<PostRead?> getPostById(String id) async {
+    final post = posts.where((post) => post.id == id).firstOrNull;
+    return post == null ? null : (post: post, fromCache: false);
+  }
 
   @override
-  Future<Post> addPost(String body, {String? requestId}) async {
+  Future<Post> addPost(
+    String body, {
+    String? requestId,
+    List<String> tags = const [],
+  }) async {
     addedBodies.add(body);
     requestIds.add(requestId);
     final id = requestId ?? 'fake-${addedBodies.length}';
     await blockAddUntil?.future;
     final saved = posts.where((post) => post.id == id).firstOrNull;
     if (saved != null) {
-      return checkSameRequest(saved, author: currentUser, body: body);
+      return checkSameRequest(
+        saved,
+        author: currentUser,
+        body: body,
+        tags: tags,
+      );
     }
     final post = Post(
       id: id,
       author: currentUser,
       body: body,
+      tags: tags,
       createdAt: DateTime.now(),
       likeCount: 0,
       commentCount: 0,

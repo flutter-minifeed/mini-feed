@@ -239,7 +239,10 @@ void main() {
     }
 
     // when
-    await tester.enterText(find.byType(TextField), '내가 방금 쓴 글');
+    await tester.enterText(
+      find.byKey(const ValueKey('post-body')),
+      '내가 방금 쓴 글',
+    );
     await tester.pump();
     await tester.tap(find.text('게시'));
     await tester.pumpAndSettle();
@@ -384,8 +387,11 @@ class _PageRepository implements PostRepository {
   @override
   Future<List<Post>> getPosts() => original.getPosts();
   @override
-  Future<Post> addPost(String body, {String? requestId}) =>
-      original.addPost(body, requestId: requestId);
+  Future<Post> addPost(
+    String body, {
+    String? requestId,
+    List<String> tags = const [],
+  }) => original.addPost(body, requestId: requestId, tags: tags);
   @override
   Future<PostPage> getPostPage({PostCursor? after}) async {
     requests.add(after);
@@ -396,18 +402,23 @@ class _PageRepository implements PostRepository {
   }
 
   @override
-  Future<Post?> getPostById(String id) async {
+  Future<PostRead?> getPostById(String id) async {
     detailReads++;
-    final post = await original.getPostById(id);
-    if (post == null || detailBody == null) return post;
-    return Post(
-      id: post.id,
-      author: post.author,
-      body: detailBody!,
-      createdAt: post.createdAt,
-      likeCount: post.likeCount,
-      commentCount: post.commentCount,
-      likedByMe: post.likedByMe,
+    final read = await original.getPostById(id);
+    if (read == null || detailBody == null) return read;
+    final post = read.post;
+    return (
+      post: Post(
+        id: post.id,
+        author: post.author,
+        body: detailBody!,
+        tags: post.tags,
+        createdAt: post.createdAt,
+        likeCount: post.likeCount,
+        commentCount: post.commentCount,
+        likedByMe: post.likedByMe,
+      ),
+      fromCache: read.fromCache,
     );
   }
 }

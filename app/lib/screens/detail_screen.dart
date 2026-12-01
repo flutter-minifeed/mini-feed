@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
 import '../repository/offline_exception.dart';
+import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
 import '../viewmodels/like_scope.dart';
 import '../viewmodels/like_view_model.dart';
@@ -120,9 +121,9 @@ class _DetailScreenState extends State<DetailScreen> {
     // 좋아요는 뷰모델이 지켜서, 댓글을 기다리는 동안 누른 하트도 풀리지 않는다.
     final likes = _likes;
     final ticket = likes?.startRead();
-    final Post? post;
+    final PostRead? read;
     try {
-      post = await repositories.postRepository.getPostById(widget.postId);
+      read = await repositories.postRepository.getPostById(widget.postId);
     } on OfflineException {
       // 캐시에도 없는 글이면 보여줄 본문이 없다. 안내를 띄우고 연결되면 다시 읽는다.
       if (isLatest()) {
@@ -131,7 +132,12 @@ class _DetailScreenState extends State<DetailScreen> {
       }
       rethrow;
     }
-    if (post == null) return null;
+    if (read == null) return null;
+    final post = read.post;
+    // 출처는 글을 읽은 시점 기준이다. 댓글을 서버에서 읽었어도 글이 캐시에서 왔으면 캐시 값이다.
+    if (ticket != null) {
+      likes!.applyRead(ticket, [post], fromServer: !read.fromCache);
+    }
     List<Comment>? comments;
     try {
       comments = await repositories.commentRepository.getComments(post.id);
@@ -141,11 +147,6 @@ class _DetailScreenState extends State<DetailScreen> {
         _markCommentsLoaded(false);
         _scheduleOfflineRetry();
       }
-    }
-    // 글 조회는 출처를 알려 주지 않아, 댓글까지 서버에서 읽었을 때만 서버 값으로 본다.
-    // 오프라인이면 캐시 값이라 서버에서 확인한 내 선택을 바꾸지 않는다.
-    if (ticket != null) {
-      likes!.applyRead(ticket, [post], fromServer: comments != null);
     }
     return (post: post, comments: comments);
   }

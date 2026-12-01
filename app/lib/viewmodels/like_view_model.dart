@@ -10,10 +10,11 @@ import '../repository/offline_exception.dart';
 const _retryInterval = Duration(seconds: 10);
 
 /// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 글, 보내려던 상태와 이유.
-/// [post]는 누르기 전 글이다. 다시 시도할 때 이 값을 그대로 [LikeViewModel.retry]에 넘긴다.
+/// 다시 시도할 때 이 값을 그대로 [LikeViewModel.retry]에 넘긴다.
 ///
-/// [liked]를 따로 두는 이유: 오프라인으로 기다리는 동안 원래 상태로 되돌린 좋아요는
-/// 보내려던 상태가 [post]의 반대가 아니다(#19). [post]만으로 다시 보내면 반대 상태를 보낸다.
+/// 다시 시도가 하트를 뒤집지 않고 [liked]를 보내야, 안내가 떠 있는 사이 하트를 직접 눌러
+/// 바뀐 상태를 되돌리지 않는다. 오프라인으로 기다리는 동안 원래 상태로 되돌린 좋아요도
+/// 보내려던 상태가 누르기 전 글의 반대가 아니다(#19).
 typedef LikeFailureEvent = ({Post post, bool liked, LikeFailure reason});
 
 /// 좋아요를 서버에 반영하지 못하고 원래대로 되돌린 이유. 화면은 이 값으로 안내 문구를 고른다.
@@ -49,8 +50,8 @@ abstract interface class LikeViewModel implements Listenable {
   void toggle(Post post);
 
   /// 실패 안내에서 다시 시도를 누르면 부른다. [failure]의 보내려던 상태를 다시 보낸다.
-  /// [toggle]과 같은 때 무시하고, 그사이 다시 눌러 연결을 기다리는 중이면 마지막으로 누른
-  /// 것을 따르도록 무시한다.
+  /// 같은 글을 보내는 중이거나, 그 실패 뒤 같은 글을 다시 보냈거나, 연결을 기다리는 중이면
+  /// 마지막으로 누른 것을 따르도록 무시한다.
   void retry(LikeFailureEvent failure);
 
   /// 화면이 글을 읽기 시작할 때 부른다. 받은 순번을 읽은 뒤 [applyRead]에 넘긴다.
@@ -100,6 +101,9 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
 
   // 글 ID별로 서버가 확정했거나 서버에서 읽은 마지막 좋아요.
   final _known = <String, _Known>{};
+
+  // 글 ID별 마지막 실패. 같은 글을 다시 보내면 지워서, 그 전 실패 안내의 다시 시도를 무시한다.
+  final _failed = <String, LikeFailureEvent>{};
 
   // 연결이 없어 보내지 못하고 기다리는 글(#19). 누르기 전 글과 마지막으로 원한 상태.
   // 누르기 전 글은 다시 보내거나 실패를 알릴 때만 쓰고, 화면 표시는 아는 마지막 값에 얹는다.
@@ -176,7 +180,8 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     final post = failure.post;
     if (_disposed ||
         _sending.containsKey(post.id) ||
-        _waiting.containsKey(post.id)) {
+        _waiting.containsKey(post.id) ||
+        _failed[post.id] != failure) {
       return;
     }
     await _send(post, liked: failure.liked);
@@ -184,6 +189,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
 
   // [post]는 누르기 전 글이다. 실패를 알리거나 다시 보낼 때 이 글을 넘긴다.
   Future<void> _send(Post post, {required bool liked}) async {
+    _failed.remove(post.id);
     _sending[post.id] = _overlay(_baseOf(post), liked: liked);
     notifyListeners();
 
@@ -242,7 +248,10 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     }
     _sending.remove(post.id);
     notifyListeners();
-    if (failure != null) _failures.add(failure);
+    if (failure != null) {
+      _failed[post.id] = failure;
+      _failures.add(failure);
+    }
   }
 
   @override

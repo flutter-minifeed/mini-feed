@@ -273,7 +273,8 @@ void main() {
       final result = await repository.getPostById('test-post');
 
       // then
-      expect(result?.body, '캐시된 글');
+      expect(result?.post.body, '캐시된 글');
+      expect(result?.fromCache, isTrue);
     });
 
     test('서버가 시한 안에 답하지 않으면 캐시에 남은 글 상세를 돌려준다', () async {
@@ -287,13 +288,13 @@ void main() {
       _cacheLike(_myLike(post), exists: false);
 
       // when
-      final result = await repository.getPostById('test-post');
+      final result = (await repository.getPostById('test-post'))?.post;
 
       // then
       expect(result?.body, '캐시된 글');
     });
 
-    test('글을 서버에서 읽은 뒤 좋아요를 서버에서 읽지 못하면 캐시 좋아요로 표시한다', () async {
+    test('글을 서버에서 읽은 뒤 좋아요를 서버에서 읽지 못하면 캐시 좋아요로 표시하고 캐시 결과로 알린다', () async {
       // given: 글은 서버에서 읽었지만 글·좋아요를 함께 읽는 사이 연결이 끊긴다.
       final online = _Snapshot();
       final metadata = _metadata(fromCache: false);
@@ -309,9 +310,44 @@ void main() {
       // when
       final result = await repository.getPostById('test-post');
 
+      // then: 글은 서버에서 받았어도 좋아요가 캐시 값이라 화면이 서버 값으로 믿지 않게 한다.
+      expect(result?.post.body, '캐시된 글');
+      expect(result?.post.likedByMe, isTrue);
+      expect(result?.fromCache, isTrue);
+    });
+
+    test('글과 내 좋아요를 서버에서 읽으면 서버 결과로 알린다', () async {
+      // given
+      final online = _Snapshot();
+      final metadata = _metadata(fromCache: false);
+      when(() => online.metadata).thenReturn(metadata);
+      when(() => online.exists).thenReturn(true);
+      when(() => online.reference).thenReturn(post);
+      when(() => post.get(_server)).thenAnswer((_) async => online);
+      when(readOnServer).thenAnswer(
+        (_) async => [
+          Post(
+            id: 'test-post',
+            author: const Author(
+              id: 'writer',
+              nickName: '밤산책 고양이',
+              colorIndex: 4,
+            ),
+            body: '서버 글',
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1000),
+            likeCount: 1,
+            commentCount: 0,
+            likedByMe: true,
+          ),
+        ],
+      );
+
+      // when
+      final result = await repository.getPostById('test-post');
+
       // then
-      expect(result?.body, '캐시된 글');
-      expect(result?.likedByMe, isTrue);
+      expect(result?.post.likedByMe, isTrue);
+      expect(result?.fromCache, isFalse);
     });
 
     test('서버와 캐시 모두에서 글을 읽지 못하면 없는 글이 아니라 오프라인으로 알린다', () async {
@@ -336,7 +372,7 @@ void main() {
       _cacheLike(like, exists: true);
 
       // when
-      final result = await repository.getPostById('test-post');
+      final result = (await repository.getPostById('test-post'))?.post;
 
       // then
       expect(result?.likedByMe, isTrue);
@@ -353,7 +389,7 @@ void main() {
       when(() => like.get(_cache)).thenThrow(_firebaseError('unavailable'));
 
       // when
-      final result = await repository.getPostById('test-post');
+      final result = (await repository.getPostById('test-post'))?.post;
 
       // then
       expect(result?.body, '캐시된 글');
