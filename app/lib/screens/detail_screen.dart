@@ -48,6 +48,7 @@ class _DetailScreenState extends State<DetailScreen> {
   // 글·댓글을 불러오는 작업. 화면을 다시 그려도 새로 부르지 않게 한 번만 만든다.
   // 오프라인에서 다시 불러올 때만 새 작업으로 바꾼다.
   Future<_DetailData?>? _data;
+  bool _actionPending = false;
   Timer? _offlineRetry;
 
   // 다시 읽기가 겹치면 마지막으로 시작한 읽기의 결과만 상태에 반영한다.
@@ -157,12 +158,7 @@ class _DetailScreenState extends State<DetailScreen> {
       }
       rethrow;
     }
-    if (read == null) {
-      if (isLatest() && widget.onRemoved != null && ModalRoute.of(context)?.isCurrent == true) {
-        unawaited(_noticeAndLeave());
-      }
-      return null;
-    }
+    if (read == null) return null;
     final post = read.post;
     // 출처는 글을 읽은 시점 기준이다. 댓글을 서버에서 읽었어도 글이 캐시에서 왔으면 캐시 값이다.
     if (ticket != null) {
@@ -314,11 +310,6 @@ class _DetailScreenState extends State<DetailScreen> {
     Navigator.of(context).pop();
   }
 
-  Future<void> _noticeAndLeave() async {
-    await showDeletedPostNotice(context);
-    _leaveDeletedPost();
-  }
-
   Future<void> _openMenu(Post post) async {
     if (_actionPending) return;
     _actionPending = true;
@@ -335,26 +326,8 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  Future<void> _checkBeforeInteraction() async {
-    if (_actionPending) return;
-    _actionPending = true;
-    try {
-      final post = await RepositoryScope.of(context).postRepository
-          .getPostById(widget.postId);
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      if (post == null) {
-        await _noticeAndLeave();
-        return;
-      }
-      // 좋아요 토글과 댓글 등록은 각각 담당 이슈에서 이 확인 뒤에 연결한다.
-    } catch (_) {
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('글을 확인하지 못했어요. 다시 시도해 주세요.')),
-      );
-    } finally {
-      _actionPending = false;
-    }
+  void _sendComment(String body) {
+    // TODO(#20): MP3에서 commentRepository로 등록하고, 성공하면 입력을 지운다.
   }
 
   @override
