@@ -169,6 +169,32 @@ service cloud.firestore {
       }
     }
 
+    function validReportDetail(detail) {
+      let limit = 100;
+      return detail is string
+        && (detail.size() <= limit || countGraphemes(detail) <= limit);
+    }
+
+    function validReport(data) {
+      return hasExactly(data, ['reason', 'detail'])
+        && data.reason in ['spam', 'abuse', 'privacy', 'illegal', 'other']
+        && (data.detail == null || (data.reason == 'other' && validReportDetail(data.detail)));
+    }
+
+    function canReportPost(postId, uid) {
+      let post = getAfter(postPath(postId));
+      return post != null && post.data.authorId != uid;
+    }
+
+    // #22 신고 문서는 신고자 UID로 고정하여 재신고에도 한 건만 유지한다.
+    match /posts/{postId}/reports/{uid} {
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && canReportPost(postId, uid)
+        && validReport(request.resource.data);
+      allow get, list, delete: if false;
+    }
+
     // #12 본인 프로필을 조회하고 최초 1회 생성한다.
     match /users/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
