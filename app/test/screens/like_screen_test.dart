@@ -122,6 +122,28 @@ void _expectHeart(
 }
 
 void main() {
+  testWidgets('상세에서 좋아요 전송 중 글이 삭제되면 안내를 닫은 뒤 피드에서 제거한다', (tester) async {
+    // given
+    final app = await _pumpFeed(tester);
+    await tester.tap(find.byKey(const ValueKey('body-$_postId')));
+    await tester.pumpAndSettle();
+    final hold = app.likes.hold = Completer<void>();
+
+    // when
+    await tester.tap(_like);
+    await tester.pump();
+    app.posts.posts.clear();
+    hold.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('삭제된 글이에요'), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('미니피드'), findsOneWidget);
+    expect(_like, findsNothing);
+  });
+
   testWidgets('피드에서 하트를 누르면 저장 응답 전에 채워진 하트와 늘어난 개수가 보인다', (tester) async {
     // given
     final app = await _pumpFeed(tester);

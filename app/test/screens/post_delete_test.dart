@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minifeed/main.dart';
 import 'package:minifeed/models/author.dart';
+import 'package:minifeed/models/comment.dart';
 import 'package:minifeed/models/post.dart';
+import 'package:minifeed/repository/comment/comment_repository.dart';
 import 'package:minifeed/repository/repository_scope.dart';
 import 'package:minifeed/screens/detail_screen.dart';
+import 'package:minifeed/viewmodels/comment_scope.dart';
+import 'package:minifeed/viewmodels/comment_view_model.dart';
 import 'package:minifeed/viewmodels/write_view_model.dart';
 
 import '../helpers/test_app.dart';
@@ -25,6 +29,31 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(repo.calls, 0);
     expect(find.text('글 0'), findsOneWidget);
+  });
+
+  testWidgets('댓글 상세를 여는 중 글이 삭제되면 안내 후 카드를 제거한다', (tester) async {
+    // given
+    final comments = _DelayedComments();
+    final repo = await _openFeed(
+      tester,
+      own: false,
+      commentRepository: comments,
+    );
+    await tester.tap(find.byKey(const ValueKey('comments-p0')));
+    await tester.pump();
+    expect(comments.requestedId, 'p0');
+
+    // when
+    repo.posts.clear();
+    comments.result.complete([]);
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('삭제된 글이에요'), findsOneWidget);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailScreen), findsNothing);
+    expect(find.text('글 0'), findsNothing);
   });
 
   testWidgets('내 글 삭제를 취소하면 서버 요청 없이 글이 남는다', (tester) async {
@@ -104,6 +133,33 @@ void main() {
     expect(find.text('내 글 삭제'), findsNothing);
     expect(find.text('이 글 신고하기'), findsOneWidget);
   });
+
+  testWidgets('삭제된 타인 글에서 댓글 전송 시 안내를 확인하면 피드로 복귀한다', (tester) async {
+    // given
+    final repo = await _openFeed(tester, own: false);
+    await tester.tap(find.text('글 0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('더보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('내 글 삭제'), findsNothing);
+    expect(find.text('이 글 신고하기'), findsOneWidget);
+    await tester.tap(find.text('이 글 신고하기'));
+    await tester.pumpAndSettle();
+    repo.posts.clear();
+
+    // when
+    await tester.enterText(find.byType(TextField), '댓글');
+    await tester.pump();
+    await tester.tap(find.byTooltip('댓글 보내기'));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('삭제된 글이에요'), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailScreen), findsNothing);
+    expect(find.text('글 0'), findsNothing);
+  });
 }
 
 Future<void> _confirmScreen(WidgetTester tester, {Finder? menu}) async {
@@ -113,6 +169,17 @@ Future<void> _confirmScreen(WidgetTester tester, {Finder? menu}) async {
   await tester.tap(find.text('내 글 삭제'));
   await tester.pumpAndSettle();
   expect(find.text('이 글을 삭제할까요?'), findsOneWidget);
+}
+
+class _DelayedComments extends FakeCommentRepository {
+  final result = Completer<List<Comment>>();
+  String? requestedId;
+
+  @override
+  Future<List<Comment>> getComments(String postId) {
+    requestedId = postId;
+    return result.future;
+  }
 }
 
 class _DeleteRepository extends FakePostRepository {
@@ -134,6 +201,7 @@ Future<_DeleteRepository> _openFeed(
   WidgetTester tester, {
   int count = 1,
   bool own = true,
+  FakeCommentRepository? commentRepository,
 }) async {
   final repo = _DeleteRepository();
   final author = own
@@ -152,15 +220,37 @@ Future<_DeleteRepository> _openFeed(
       ),
     );
   }
+  final comments = commentRepository ?? _PostAwareComments(repo);
   await tester.pumpWidget(
     RepositoryScope(
       postRepository: repo,
-      commentRepository: FakeCommentRepository(),
-      child: MyApp(
-        createWriteViewModel: () => WriteViewModelImpl(repository: repo),
+      commentRepository: comments,
+      child: CommentScope(
+        viewModel: CommentViewModelImpl(repository: comments, author: testUser),
+        child: MyApp(
+          createWriteViewModel: () => WriteViewModelImpl(repository: repo),
+        ),
       ),
     ),
   );
   await tester.pumpAndSettle();
   return repo;
+}
+
+// Firestore 저장소처럼 글이 없으면 댓글을 저장하지 않고 null을 돌려준다.
+class _PostAwareComments extends FakeCommentRepository {
+  _PostAwareComments(this._posts);
+
+  final FakePostRepository _posts;
+
+  @override
+  Future<AddedComment?> addComment(
+    String postId,
+    String body, {
+    required Author author,
+    required String requestId,
+  }) async {
+    if (!_posts.posts.any((post) => post.id == postId)) return null;
+    return super.addComment(postId, body, author: author, requestId: requestId);
+  }
 }

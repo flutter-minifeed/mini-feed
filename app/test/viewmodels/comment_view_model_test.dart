@@ -156,7 +156,7 @@ void main() {
     expect(repository.requestIds.toSet(), hasLength(3));
   });
 
-  test('연결이 없으면 오프라인으로, 글이 없으면 실패로 알린다', () async {
+  test('연결이 없으면 오프라인으로, 글이 없으면 삭제됨으로 알린다', () async {
     start();
 
     // given
@@ -170,7 +170,7 @@ void main() {
     await _flush();
 
     // then
-    expect(results, [CommentResult.offline, CommentResult.failed]);
+    expect(results, [CommentResult.offline, CommentResult.deleted]);
   });
 
   test('저장소가 시한 초과를 알리면 응답 없음으로 알린다', () async {
@@ -225,7 +225,9 @@ void main() {
     expect(results, [CommentResult.timedOut, CommentResult.offline]);
   });
 
-  testWidgets('10초가 지난 뒤 다시 보내면 같은 요청 ID를 쓰고 앞 요청의 늦은 실패는 알리지 않는다', (tester) async {
+  testWidgets('10초가 지난 뒤 다시 보내면 같은 요청 ID를 쓰고 앞 요청의 늦은 실패는 알리지 않는다', (
+    tester,
+  ) async {
     start();
 
     // given

@@ -49,6 +49,7 @@ class _FeedScreenState extends State<FeedScreen> {
   bool _listFromCache = false;
   Timer? _offlineRetry;
   bool _menuOpen = false;
+  MaterialPageRoute<void>? _detailRoute;
   int _requestId = 0;
   // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
@@ -261,9 +262,7 @@ class _FeedScreenState extends State<FeedScreen> {
     _offlineRetry?.cancel();
     setState(() => _loadingMore = true);
     try {
-      final page = await _readPage(
-        () => repository.getPostPage(after: cursor),
-      );
+      final page = await _readPage(() => repository.getPostPage(after: cursor));
       if (!mounted || requestId != _requestId) return;
       if (page.fromCache) {
         // 캐시로 만든 다음 페이지는 읽은 적 없는 중간 글이 빠질 수 있어 붙이지 않는다(#15).
@@ -318,10 +317,17 @@ class _FeedScreenState extends State<FeedScreen> {
 
   // 스낵바는 앱 전체가 같이 써서 상세에서 누른 좋아요의 실패도 이 안내로 뜬다.
   // Figma 메시지 목록에 좋아요 실패 문구가 없어 게시·댓글 실패(M3·M4)와 같은 형식으로 띄운다.
-  // 삭제된 글은 #21에서 M12 안내로 바꾸기 전까지 다시 시도 없이 알리기만 한다.
   void _showLikeFailure(LikeFailureEvent failure) {
     if (!mounted) return;
     final deleted = failure.reason == LikeFailure.deleted;
+    final detail = _detailRoute;
+    if (deleted &&
+        detail != null &&
+        detail.isCurrent &&
+        detail.settings.name == '/posts/${failure.post.id}') {
+      unawaited(_leaveMissingDetail(detail, failure.post.id));
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
@@ -346,6 +352,17 @@ class _FeedScreenState extends State<FeedScreen> {
               ),
       ),
     );
+  }
+
+  Future<void> _leaveMissingDetail(
+    MaterialPageRoute<void> detail,
+    String id,
+  ) async {
+    final repository = _repository!;
+    await showDeletedPostNotice(context);
+    if (!mounted || !detail.isCurrent) return;
+    _removePost(repository, id);
+    Navigator.of(context).pop();
   }
 
   void _showNewPosts() {
@@ -424,16 +441,18 @@ class _FeedScreenState extends State<FeedScreen> {
     // 피드의 재연결 안내가 상세로 넘어가 상세 오프라인 안내와 겹치지 않게 닫는다(#15).
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     final repository = _repository!;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: RouteSettings(name: '/posts/${post.id}'),
-        builder: (_) => DetailScreen(
-          postId: post.id,
-          focusComment: focusComment,
-          onRemoved: () => _removePost(repository, post.id),
-        ),
+    final route = MaterialPageRoute<void>(
+      settings: RouteSettings(name: '/posts/${post.id}'),
+      builder: (_) => DetailScreen(
+        postId: post.id,
+        focusComment: focusComment,
+        onRemoved: () => _removePost(repository, post.id),
       ),
     );
+    _detailRoute = route;
+    Navigator.of(context).push(route).whenComplete(() {
+      if (_detailRoute == route) _detailRoute = null;
+    });
   }
 
   void _removePost(PostRepository repository, String id) {
