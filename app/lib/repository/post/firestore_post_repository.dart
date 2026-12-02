@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -119,7 +120,19 @@ class FirestorePostRepository implements PostRepository {
   // 없는 것으로 보이기 때문이다. 삭제된 글은 다음 새로고침에서 사라진다.
   Future<List<Post>> _readPageWithLikes(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) => _readWithLikes(_refsOf(docs), listed: docs);
+  ) async {
+    // 좋아요 읽기 규칙이 글마다 부모 문서를 확인하므로 한 요청의 규칙 조회 수를 제한한다.
+    const batchSize = 10;
+    final posts = <Post>[];
+    for (var start = 0; start < docs.length; start += batchSize) {
+      final batch = docs.sublist(
+        start,
+        math.min(start + batchSize, docs.length),
+      );
+      posts.addAll(await _readWithLikes(_refsOf(batch), listed: batch));
+    }
+    return posts;
+  }
 
   // 서버에 닿지 못할 때는 내 좋아요도 캐시에서 읽는다(#15).
   // 캐시에 없는 좋아요 문서는 누르지 않은 것으로 보고, 글 조회 자체는 실패시키지 않는다.
