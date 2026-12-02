@@ -98,15 +98,19 @@ class FirestorePostRepository implements PostRepository {
   }) {
     return _firestore.runTransaction<List<Post>>((transaction) async {
       final posts = await Future.wait(refs.map((ref) => transaction.get(ref)));
-      final likes = await Future.wait(
-        refs.map((ref) => transaction.get(_myLike(ref))),
+      final likedByMe = await Future.wait(
+        posts.map(
+          (post) async =>
+              post.exists &&
+              (await transaction.get(_myLike(post.reference))).exists,
+        ),
       );
       return [
         for (var i = 0; i < refs.length; i++)
           if (posts[i].exists)
-            _toPost(posts[i], likedByMe: likes[i].exists)
+            _toPost(posts[i], likedByMe: likedByMe[i])
           else if (listed != null)
-            _toPost(listed[i], likedByMe: likes[i].exists),
+            _toPost(listed[i], likedByMe: likedByMe[i]),
       ];
     });
   }
