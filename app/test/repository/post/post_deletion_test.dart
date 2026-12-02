@@ -39,6 +39,6 @@ void main() {
     await expectLater(posts.deletePost('other'), throwsStateError);
 
     // then
-    expect((await posts.getPostById('other'))?.body, '타인 글');
+    expect((await posts.getPostById('other'))?.post.body, '타인 글');
   });
 }

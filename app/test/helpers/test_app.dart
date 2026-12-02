@@ -29,7 +29,7 @@ class FakePostRepository implements PostRepository {
 
   @override
   Future<bool> deletePost(String id) async {
-    final post = await getPostById(id);
+    final post = (await getPostById(id))?.post;
     if (post == null) return false;
     if (post.author.id != currentUser.id) throw StateError('본인 글만 삭제할 수 있어요.');
     return posts.remove(post);
