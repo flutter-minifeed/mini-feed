@@ -125,6 +125,18 @@ class _DetailScreenState extends State<DetailScreen> {
     // 좋아요는 뷰모델이 지켜서, 댓글을 기다리는 동안 누른 하트도 풀리지 않는다.
     final likes = _likes;
     final ticket = likes?.startRead();
+    List<Comment>? comments;
+    try {
+      comments = await repositories.commentRepository.getComments(
+        widget.postId,
+      );
+      if (isLatest()) _markCommentsLoaded(true);
+    } on OfflineException {
+      if (isLatest()) {
+        _markCommentsLoaded(false);
+        _scheduleOfflineRetry();
+      }
+    }
     final PostRead? read;
     try {
       read = await repositories.postRepository.getPostById(widget.postId);
@@ -136,21 +148,19 @@ class _DetailScreenState extends State<DetailScreen> {
       }
       rethrow;
     }
-    if (read == null) return null;
+    if (read == null) {
+      if (mounted &&
+          isLatest() &&
+          widget.onRemoved != null &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        unawaited(_noticeAndLeave());
+      }
+      return null;
+    }
     final post = read.post;
     // 출처는 글을 읽은 시점 기준이다. 댓글을 서버에서 읽었어도 글이 캐시에서 왔으면 캐시 값이다.
     if (ticket != null) {
       likes!.applyRead(ticket, [post], fromServer: !read.fromCache);
-    }
-    List<Comment>? comments;
-    try {
-      comments = await repositories.commentRepository.getComments(post.id);
-      if (isLatest()) _markCommentsLoaded(true);
-    } on OfflineException {
-      if (isLatest()) {
-        _markCommentsLoaded(false);
-        _scheduleOfflineRetry();
-      }
     }
     return (post: post, comments: comments);
   }
@@ -210,6 +220,11 @@ class _DetailScreenState extends State<DetailScreen> {
     Navigator.of(context).pop();
   }
 
+  Future<void> _noticeAndLeave() async {
+    await showDeletedPostNotice(context);
+    _leaveDeletedPost();
+  }
+
   Future<void> _openMenu(Post post) async {
     if (_actionPending) return;
     _actionPending = true;
@@ -226,8 +241,26 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  void _sendComment(String body) {
-    // TODO(#20): MP3에서 commentRepository로 등록하고, 성공하면 입력을 지운다.
+  Future<void> _checkBeforeComment() async {
+    if (_actionPending) return;
+    _actionPending = true;
+    try {
+      final post = await RepositoryScope.of(context).postRepository
+          .getPostById(widget.postId);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (post == null) {
+        await _noticeAndLeave();
+        return;
+      }
+      // TODO(#20): 글이 남아 있으면 댓글 등록을 이어 간다.
+    } catch (_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('글을 확인하지 못했어요. 다시 시도해 주세요.')),
+      );
+    } finally {
+      _actionPending = false;
+    }
   }
 
   @override
@@ -306,7 +339,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 child: CommentInput(
                   controller: _commentController,
                   focusNode: _commentFocus,
-                  onSend: _sendComment,
+                  onSend: (_) => _checkBeforeComment(),
                   enabled: comments != null,
                 ),
               ),
@@ -335,9 +368,8 @@ class _OfflineComments extends StatelessWidget {
           Expanded(
             child: Text(
               '오프라인이라 댓글을 불러올 수 없어요. 연결되면 자동으로 다시 불러와요.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
           ),
         ],
