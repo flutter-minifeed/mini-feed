@@ -1,14 +1,47 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:minifeed/ai/topic_analysis_controller.dart';
 import 'package:minifeed/ai/topic_model.dart';
 import 'package:minifeed/ai/topic_tagger.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('실기기의 특징 벡터와 모델 점수, 추천 태그가 Python 기준과 일치한다', _compareWithPython);
+  testWidgets('작성 화면용 모델을 재사용해도 Python 기준의 8개 점수와 후보가 나온다', (tester) async {
+    // given
+    final fixture = _readPythonFixture();
+    final dictionary = await _loadDictionary();
+    final clock = Stopwatch()..start();
+    final controller = TopicAnalysisController();
+    addTearDown(() async {
+      controller.dispose();
+      await controller.shutdownComplete;
+    });
+
+    for (final example in fixture.cases) {
+      // when
+      controller.updateInput(example['body'] as String, keyboardVisible: false);
+      while (controller.status == TopicAnalysisStatus.analyzing) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(controller.status, TopicAnalysisStatus.ready);
+      final result = controller.result!;
+      debugPrint('기기 내 주제 분석 ${clock.elapsedMilliseconds}ms');
+
+      // then
+      expect(result.scores.map((score) => score.label), dictionary.labels);
+      expect(result.scores.map((score) => score.value), [
+        for (final score in (example['scores'] as List).cast<num>())
+          closeTo(score, fixture.scoreTolerance),
+      ]);
+      expect(result.candidates, example['tags']);
+      clock.reset();
+    }
+  });
 }
 
 Future<void> _compareWithPython(WidgetTester _) async {
