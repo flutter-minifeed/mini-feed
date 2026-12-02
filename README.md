@@ -241,9 +241,3 @@ MP1과 메모리 저장소 테스트에 쓰는 게시글 50개와 댓글 83개�
 JSON의 `createdAt`은 고정값입니다. `likedByMe`는 화면 표시용 값이며 Firestore 공용 게시글 문서에는 저장하지 않습니다.
 
 더미 데이터의 `user-me`는 MP1 사용자입니다. 현재 앱은 새 글에 인증된 사용자의 UID, 닉네임, 색상을 기록합니다. 일반 앱은 Firestore에서 게시글과 댓글을 읽고 새 게시글을 저장합니다. 앱을 다시 시작해도 기존 익명 계정과 프로필을 사용하며 서버에서 읽은 글은 서버에 남습니다. 좋아요는 서버에 저장합니다. 댓글 등록은 MP3에서 다룹니다.
-
-## 주제 추천 모델과 데이터 출처
-
-팀에서 제공한 주제 분류 모델과 특성 사전은 각각 `app/assets/ml/best.tflite`와 `app/assets/ml/features.json`에 있다. 앱은 사전으로 본문을 8,192칸 벡터로 변환하고 기기에서 8개 주제의 점수를 계산한다. [모델 도입 기록](https://github.com/flutter-minifeed/mini-feed/issues/26) · [전처리·추천 규칙](https://github.com/flutter-minifeed/mini-feed/pull/61)
-
-팀의 배포 범위는 모델과 사전이다. AI Hub 원본 학습 데이터는 저장소·앱·제출물에 넣지 않는다. 원본 데이터셋의 정식 명칭과 개별 이용 조건은 팀 기술 보고서 및 원출처와 대조할 항목으로 남아 있다. [팀 기술 보고서 3장](https://app.notion.com/p/4068d812628a8074a861e5f0f965dd96) · [출처 검증 기준](https://github.com/flutter-minifeed/mini-feed/issues/29)
