@@ -72,7 +72,7 @@ class _UncachedPostRepository extends FakePostRepository {
   bool offline = true;
 
   @override
-  Future<Post?> getPostById(String id) async {
+  Future<PostRead?> getPostById(String id) async {
     if (offline) throw const OfflineException();
     return super.getPostById(id);
   }

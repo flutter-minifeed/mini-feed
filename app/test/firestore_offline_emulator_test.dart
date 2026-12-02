@@ -72,7 +72,7 @@ void main() {
     await reader.firestore.disableNetwork();
 
     // when
-    final post = await reader.posts.getPostById('fixture-45');
+    final post = (await reader.posts.getPostById('fixture-45'))?.post;
     final unread = reader.posts.getPostById('fixture-01');
 
     // then

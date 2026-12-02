@@ -36,7 +36,7 @@ void main() {
 
   test('게시글 ID 조회는 문서 내용을 같은 모델로 반환한다', () async {
     // when
-    final post = await posts.getPostById(_fixturePost);
+    final post = (await posts.getPostById(_fixturePost))?.post;
 
     // then
     expect(post?.id, _fixturePost);
@@ -47,7 +47,7 @@ void main() {
 
   test('없는 게시글을 ID로 조회하면 null이 반환된다', () async {
     // when
-    final post = await posts.getPostById('missing-post');
+    final post = (await posts.getPostById('missing-post'))?.post;
 
     // then
     expect(post, isNull);
@@ -65,7 +65,7 @@ void main() {
 
   test('댓글 0개인 기존 글은 읽을 수 있고 댓글 조회는 빈 목록이다', () async {
     // given
-    final post = await posts.getPostById('fixture-44');
+    final post = (await posts.getPostById('fixture-44'))?.post;
     expect(post, isNotNull);
 
     // when
@@ -118,7 +118,7 @@ void main() {
     expect((data['createdAt'] as Timestamp).toDate(), post.createdAt);
     expect(post.likedByMe, isFalse);
     expect((await posts.getPosts()).first.tags, ['제주', '운동·건강']);
-    expect((await posts.getPostById(post.id))!.tags, post.tags);
+    expect((await posts.getPostById(post.id))!.post.tags, post.tags);
     await expectLater(
       posts.addPost(post.body, requestId: post.id, tags: ['다른태그']),
       throwsArgumentError,
@@ -155,7 +155,7 @@ void main() {
       posts.addPost('다른 글', requestId: original.id),
       throwsArgumentError,
     );
-    final saved = await posts.getPostById(original.id);
+    final saved = (await posts.getPostById(original.id))?.post;
     expect(saved?.body, original.body);
     expect(saved?.createdAt, original.createdAt);
   });

@@ -37,8 +37,10 @@ class FakePostRepository implements PostRepository {
   }
 
   @override
-  Future<Post?> getPostById(String id) async =>
-      posts.where((post) => post.id == id).firstOrNull;
+  Future<PostRead?> getPostById(String id) async {
+    final post = posts.where((post) => post.id == id).firstOrNull;
+    return post == null ? null : (post: post, fromCache: false);
+  }
 
   @override
   Future<Post> addPost(

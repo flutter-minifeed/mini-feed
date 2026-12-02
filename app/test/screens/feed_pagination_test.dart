@@ -402,18 +402,23 @@ class _PageRepository implements PostRepository {
   }
 
   @override
-  Future<Post?> getPostById(String id) async {
+  Future<PostRead?> getPostById(String id) async {
     detailReads++;
-    final post = await original.getPostById(id);
-    if (post == null || detailBody == null) return post;
-    return Post(
-      id: post.id,
-      author: post.author,
-      body: detailBody!,
-      createdAt: post.createdAt,
-      likeCount: post.likeCount,
-      commentCount: post.commentCount,
-      likedByMe: post.likedByMe,
+    final read = await original.getPostById(id);
+    if (read == null || detailBody == null) return read;
+    final post = read.post;
+    return (
+      post: Post(
+        id: post.id,
+        author: post.author,
+        body: detailBody!,
+        tags: post.tags,
+        createdAt: post.createdAt,
+        likeCount: post.likeCount,
+        commentCount: post.commentCount,
+        likedByMe: post.likedByMe,
+      ),
+      fromCache: read.fromCache,
     );
   }
 }

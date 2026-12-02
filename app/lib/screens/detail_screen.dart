@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
 import '../repository/offline_exception.dart';
+import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/like_scope.dart';
+import '../viewmodels/like_view_model.dart';
 import '../widgets/comment_input.dart';
 import '../widgets/comment_tile.dart';
 import '../widgets/offline_banner.dart';
@@ -57,6 +60,9 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _draftChangedDuringCooldown = false;
   Timer? _draftCheckCooldown;
 
+  // #18 피드와 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
+  LikeViewModel? _likes;
+
   @override
   void initState() {
     super.initState();
@@ -69,6 +75,7 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _likes = LikeScope.maybeOf(context);
     // RepositoryScope.of는 initState에서 부를 수 없어서, 여기서 처음 한 번만 부른다.
     _data ??= _load(RepositoryScope.of(context));
   }
@@ -110,9 +117,13 @@ class _DetailScreenState extends State<DetailScreen> {
     RepositoryScope repositories,
     bool Function() isLatest,
   ) async {
-    final Post? post;
+    // 읽기 시작 순번을 받아 두었다가 결과의 좋아요를 뷰모델에 넣는다(#18). 그 사이 확정된
+    // 좋아요는 뷰모델이 지켜서, 댓글을 기다리는 동안 누른 하트도 풀리지 않는다.
+    final likes = _likes;
+    final ticket = likes?.startRead();
+    final PostRead? read;
     try {
-      post = await repositories.postRepository.getPostById(widget.postId);
+      read = await repositories.postRepository.getPostById(widget.postId);
     } on OfflineException {
       // 캐시에도 없는 글이면 보여줄 본문이 없다. 안내를 띄우고 연결되면 다시 읽는다.
       if (isLatest()) {
@@ -121,20 +132,23 @@ class _DetailScreenState extends State<DetailScreen> {
       }
       rethrow;
     }
-    if (post == null) return null;
+    if (read == null) return null;
+    final post = read.post;
+    // 출처는 글을 읽은 시점 기준이다. 댓글을 서버에서 읽었어도 글이 캐시에서 왔으면 캐시 값이다.
+    if (ticket != null) {
+      likes!.applyRead(ticket, [post], fromServer: !read.fromCache);
+    }
+    List<Comment>? comments;
     try {
-      final comments = await repositories.commentRepository.getComments(
-        post.id,
-      );
+      comments = await repositories.commentRepository.getComments(post.id);
       if (isLatest()) _markCommentsLoaded(true);
-      return (post: post, comments: comments);
     } on OfflineException {
       if (isLatest()) {
         _markCommentsLoaded(false);
         _scheduleOfflineRetry();
       }
-      return (post: post, comments: null);
     }
+    return (post: post, comments: comments);
   }
 
   void _markCommentsLoaded(bool loaded) {
@@ -218,6 +232,7 @@ class _DetailScreenState extends State<DetailScreen> {
           }
           // 글과 댓글의 상대 시간을 같은 시각 기준으로 센다.
           final now = DateTime.now();
+          final likes = _likes;
           final comments = data.comments;
           return Column(
             children: [
@@ -230,9 +245,12 @@ class _DetailScreenState extends State<DetailScreen> {
                 child: ListView(
                   children: [
                     PostCard(
-                      post: data.post,
+                      post: likes?.shown(data.post) ?? data.post,
                       now: now,
                       onComments: _focusCommentInput,
+                      onLike: likes == null
+                          ? null
+                          : () => likes.toggle(data.post),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

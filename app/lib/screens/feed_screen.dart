@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/like_scope.dart';
+import '../viewmodels/like_view_model.dart';
 import '../viewmodels/write_view_model.dart';
 import '../widgets/offline_banner.dart';
 import '../widgets/post_card.dart';
@@ -43,6 +45,9 @@ class _FeedScreenState extends State<FeedScreen> {
   bool _listFromCache = false;
   Timer? _offlineRetry;
   int _requestId = 0;
+  // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
+  LikeViewModel? _likes;
+  StreamSubscription<LikeFailureEvent>? _likeFailures;
 
   @override
   void initState() {
@@ -53,6 +58,12 @@ class _FeedScreenState extends State<FeedScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final likes = LikeScope.maybeOf(context);
+    if (likes != _likes) {
+      _likeFailures?.cancel();
+      _likes = likes;
+      _likeFailures = likes?.failures.listen(_showLikeFailure);
+    }
     final repository = RepositoryScope.of(context).postRepository;
     if (repository != _repository) {
       _repository = repository;
@@ -86,7 +97,7 @@ class _FeedScreenState extends State<FeedScreen> {
     });
 
     try {
-      final page = await repository.getPostPage();
+      final page = await _readPage(repository.getPostPage);
       final posts = page.posts;
       if (!mounted || requestId != _requestId) return;
 
@@ -236,7 +247,9 @@ class _FeedScreenState extends State<FeedScreen> {
     _offlineRetry?.cancel();
     setState(() => _loadingMore = true);
     try {
-      final page = await repository.getPostPage(after: cursor);
+      final page = await _readPage(
+        () => repository.getPostPage(after: cursor),
+      );
       if (!mounted || requestId != _requestId) return;
       if (page.fromCache) {
         // 캐시로 만든 다음 페이지는 읽은 적 없는 중간 글이 빠질 수 있어 붙이지 않는다(#15).
@@ -270,6 +283,50 @@ class _FeedScreenState extends State<FeedScreen> {
       // 위에서 멈춘 재확인을 오프라인인 동안에는 다시 이어 간다.
       if (_offline) _scheduleOfflineRetry();
     }
+  }
+
+  // 읽은 글의 좋아요를 좋아요 뷰모델에 넣는다(#18). 카드는 뷰모델 값으로 그려서, 새 글 칩 뒤에
+  // 대기하는 페이지의 값도 기존 카드에 바로 보인다. 읽기 시작 뒤 확정된 좋아요는 뷰모델이 지킨다.
+  Future<PostPage> _readPage(Future<PostPage> Function() read) async {
+    final likes = _likes;
+    final ticket = likes?.startRead();
+    final page = await read();
+    if (ticket != null) {
+      likes!.applyRead(ticket, page.posts, fromServer: !page.fromCache);
+    }
+    return page;
+  }
+
+  // 스낵바는 앱 전체가 같이 써서 상세에서 누른 좋아요의 실패도 이 안내로 뜬다.
+  // Figma 메시지 목록에 좋아요 실패 문구가 없어 게시·댓글 실패(M3·M4)와 같은 형식으로 띄운다.
+  // 삭제된 글은 #21에서 M12 안내로 바꾸기 전까지 다시 시도 없이 알리기만 한다.
+  void _showLikeFailure(LikeFailureEvent failure) {
+    if (!mounted) return;
+    final deleted = failure.reason == LikeFailure.deleted;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                deleted
+                    ? '삭제된 글이라 좋아요를 반영하지 못했어요.'
+                    : '좋아요를 반영하지 못했어요. 누르기 전 상태로 돌아갔어요.',
+              ),
+            ),
+          ],
+        ),
+        action: deleted
+            ? null
+            : SnackBarAction(
+                label: '다시 시도',
+                onPressed: () => _likes?.retry(failure),
+              ),
+      ),
+    );
   }
 
   void _showNewPosts() {
@@ -355,6 +412,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   void dispose() {
+    _likeFailures?.cancel();
     _offlineRetry?.cancel();
     _scrollController.dispose();
     super.dispose();
@@ -492,13 +550,15 @@ class _FeedScreenState extends State<FeedScreen> {
             ? index - 1
             : index;
         final post = _posts[postIndex];
+        final likes = _likes;
         return PostCard(
           key: ValueKey(post.id),
-          post: post,
+          post: likes?.shown(post) ?? post,
           now: now,
           highlighted: postIndex < _highlightedPostCount,
           onOpen: () => _openDetail(post),
           onComments: () => _openDetail(post, focusComment: true),
+          onLike: likes == null ? null : () => likes.toggle(post),
         );
       },
     );
