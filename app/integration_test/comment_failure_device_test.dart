@@ -69,16 +69,19 @@ void main() {
     expect(await _commentCountOf('fixture-44'), 0);
     await binding.takeScreenshot('09_send_timeout');
 
-    // when: 늦게 서버에 저장된다.
+    // when: 새 초안을 쓰는 사이 앞 댓글이 늦게 서버에 저장된다.
+    await tester.enterText(find.byType(TextField), '새 초안');
+    await tester.pump();
     await waitFor(tester, find.text('댓글 1'));
 
-    // then: 댓글 하나가 보이고 입력이 비며, 서버 기록과 같다.
+    // then: 댓글 하나가 보이고 안내가 닫힌다. 새 초안은 보내지 않고 입력에 남는다.
     expect(find.text('늦게 도착한 댓글'), findsOneWidget);
-    expect(_input(''), findsOneWidget);
+    expect(find.text('다시 시도'), findsNothing);
+    expect(_input('새 초안'), findsOneWidget);
     expect(await _commentCountOf('fixture-44'), 1);
     expect(await _commentDocumentsOf('fixture-44'), 1);
     await binding.takeScreenshot('10_timeout_late_sent');
-    debugPrint('[#20] timeout notice -> late save shown once');
+    debugPrint('[#20] late save closes notice, new draft kept');
 
     // when: 앞 안내가 전송 버튼을 가리지 않게 닫고, 서버 규칙이 쓰기를 거부하게 바뀐 뒤 댓글을 보낸다.
     ScaffoldMessenger.of(
