@@ -189,6 +189,17 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target integ
 
 캡처는 `01_detail_waiting`, `02_feed_waiting_after_leave`, `03_deleted_restored`, `04_offline_waiting`, `05_rejected_restored` 5장입니다. 검사가 글 하나를 지우고 규칙을 바꾸므로, 다시 실행할 때는 에뮬레이터를 다시 켜고 데이터를 다시 준비합니다.
 
+### #20 댓글 등록 실패 확인
+
+서버가 댓글을 거부하거나 10초 안에 응답하지 않는 경우는 팀 서버의 규칙을 바꾸거나 응답을 늦춰야 재현할 수 있습니다. 그래서 #19처럼 USB로 연결한 실기기에서 로컬 데모 에뮬레이터로 확인합니다. 검사는 상세에서 서버에 보내기 전 12초를 기다리는 댓글을 보내 10초 안내와 입력 유지를 확인하고, 늦게 저장되면 댓글이 한 번만 보이는지 서버 기록과 대조합니다. 이어서 에뮬레이터 규칙을 쓰기 거부로 바꾸고 댓글을 보내 실패 안내와 입력 유지, 서버 개수가 그대로인지 확인합니다. #13 절차대로 에뮬레이터와 데이터를 준비하고 `adb reverse`를 설정한 뒤 실행 대상과 캡처 폴더만 아래와 같이 바꿉니다.
+
+```powershell
+$env:MINIFEED_TEST_ARTIFACTS=Join-Path $env:TEMP 'minifeed-issue20-captures'
+flutter drive --no-pub --driver test_driver/feed_integration.dart --target integration_test/comment_failure_device_test.dart -d <기기_ID>
+```
+
+캡처는 `09_send_timeout`, `10_timeout_late_sent`, `08_send_failed` 3장입니다. 검사가 규칙을 바꾸고 #19 검사는 글을 지우므로, 다시 실행하거나 다른 검사를 이어서 실행할 때는 에뮬레이터를 다시 켜고 데이터를 다시 준비합니다.
+
 ### 코드 분석과 Firestore 규칙 검사
 
 `app/`에서 `flutter analyze`로 코드를 분석하고 `flutter test`로 위젯 테스트를 실행합니다. 두 명령은 실제 Firebase 설정 없이도 실행할 수 있습니다. Android APK를 빌드할 때는 먼저 로컬 설정을 준비합니다.
