@@ -57,6 +57,8 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
   // 글 ID → 댓글 ID → 확정된 댓글.
   final _added = <String, Map<String, Comment>>{};
   final _counts = <String, int>{};
+  // 같은 ID로 다시 보낸 요청이 아직 떠 있을 수 있어, 확정 뒤 결과는 무시한다.
+  final _confirmedRequestIds = <String>{};
   int _attempts = 0;
   bool _disposed = false;
 
@@ -141,6 +143,7 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     (_added[postId] ??= {})[added.comment.id] = added.comment;
     _counts[postId] = max(_counts[postId] ?? 0, added.commentCount);
     final requestId = attempt.request.requestId;
+    if (!_confirmedRequestIds.add(requestId)) return;
     if (_pending[postId]?.requestId == requestId) _pending.remove(postId);
     if (_latest[postId]?.request.requestId == requestId) _settle(postId);
     _emit(postId, attempt.request.body, CommentResult.sent);
@@ -148,6 +151,7 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
 
   void _fail(String postId, _Attempt attempt, CommentResult result) {
     if (_disposed) return;
+    if (_confirmedRequestIds.contains(attempt.request.requestId)) return;
     final latest = _latest[postId]?.number == attempt.number;
     // 더 새 시도가 안내를 정한다. 연결 없음만은 늦게 알아도 알려 상세가 입력을 막게 한다.
     if (!latest && result != CommentResult.offline) return;
