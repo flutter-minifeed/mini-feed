@@ -234,6 +234,7 @@ for (const [name, post] of [
   ['lastCommentId를 다른 ID로 적는', { lastCommentId: 'other-comment' }],
   ['본문을 함께 바꾸는', { body: '바뀐 본문' }],
   ['좋아요 수를 함께 바꾸는', { likeCount: 1 }],
+  ['태그를 함께 바꾸는', { tags: ['다른태그'] }],
 ]) {
   test(`댓글과 함께 ${name} 요청은 거부된다`, async () => {
     // given
@@ -258,6 +259,33 @@ test('이미 있는 댓글을 다시 쓰면서 개수를 올리면 거부된다'
   // then
   await assertFails(request);
   assert.deepEqual(await serverState(), { commentCount: 1, commentIds: ['request-1'] });
+});
+
+test('태그 40개로 게시한 글에도 댓글이 등록되고 태그는 그대로다', async () => {
+  // given
+  const db = authenticated(userA);
+  const tags = Array.from({ length: 40 }, (_, index) => '태그_' + index);
+  const tagged = doc(db, 'posts', 'tagged-post');
+  await assertSucceeds(setDoc(tagged, {
+    ...comment(userA, { body: '태그가 많은 글' }),
+    tags,
+    likeCount: 0,
+    commentCount: 0,
+  }));
+
+  // when
+  const request = runTransaction(db, async (transaction) => {
+    await transaction.get(tagged);
+    const ref = doc(db, 'posts', 'tagged-post', 'comments', 'request-1');
+    transaction.set(ref, comment(userA));
+    transaction.update(tagged, { commentCount: increment(1), lastCommentId: 'request-1' });
+  });
+
+  // then
+  await assertSucceeds(request);
+  const saved = (await getDoc(tagged)).data();
+  assert.equal(saved.commentCount, 1);
+  assert.deepEqual(saved.tags, tags);
 });
 
 test('없는 게시글에는 댓글을 쓸 수 없다', async () => {
