@@ -268,7 +268,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
     await tester.pumpAndSettle();
 
-    // then: 앞 요청을 기다리는 중이라 새 화면에서도 보낼 수 없다.
+    // then: 앞 요청을 기다리는 중이라 새 화면에서도 보낼 수 없고, 보낸 내용이 보인다.
+    expect(_commentField(tester).controller!.text, '나갔다 와도 한 번');
     expect(_commentField(tester).readOnly, isTrue);
     expect(_sendButton(tester).onPressed, isNull);
 
@@ -280,6 +281,35 @@ void main() {
     expect(find.text('나갔다 와도 한 번'), findsOneWidget);
     expect(find.text('댓글 1'), findsOneWidget);
     expect(comments.addRequestIds, hasLength(1));
+  });
+
+  testWidgets('나가 있는 사이 등록에 실패하면 다시 열었을 때 입력이 되살아나 같은 요청으로 다시 보낸다', (tester) async {
+    // given: 보내는 중에 상세를 나갔고, 그사이 등록에 실패했다.
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = FakeCommentRepository()
+      ..blockAddUntil = Completer<void>()
+      ..addError = StateError('권한 거부');
+    await _openApp(tester, posts: posts, comments: comments);
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+    await _send(tester, '나가 있는 사이 실패');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    comments.blockAddUntil!.complete();
+    await tester.pumpAndSettle();
+
+    // when: 다시 열어 되살아난 내용을 보낸다.
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+    expect(_commentField(tester).controller!.text, '나가 있는 사이 실패');
+    comments.addError = null;
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(comments.addRequestIds, hasLength(2));
+    expect(comments.addRequestIds.toSet(), hasLength(1));
+    expect(find.text('댓글 1'), findsOneWidget);
   });
 
   testWidgets('10초 안에 답이 없으면 늦다고 안내하고, 나갔다 와서 같은 내용을 보내도 한 번만 등록된다', (tester) async {
