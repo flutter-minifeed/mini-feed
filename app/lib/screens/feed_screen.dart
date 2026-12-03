@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/comment_scope.dart';
+import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
 import '../viewmodels/like_view_model.dart';
 import '../viewmodels/write_view_model.dart';
@@ -48,6 +50,8 @@ class _FeedScreenState extends State<FeedScreen> {
   // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
   StreamSubscription<LikeFailureEvent>? _likeFailures;
+  // #20 상세에서 등록한 댓글 수. 테스트처럼 위에 없을 수 있다.
+  CommentViewModel? _comments;
 
   @override
   void initState() {
@@ -64,6 +68,7 @@ class _FeedScreenState extends State<FeedScreen> {
       _likes = likes;
       _likeFailures = likes?.failures.listen(_showLikeFailure);
     }
+    _comments = CommentScope.maybeOf(context);
     final repository = RepositoryScope.of(context).postRepository;
     if (repository != _repository) {
       _repository = repository;
@@ -551,9 +556,10 @@ class _FeedScreenState extends State<FeedScreen> {
             : index;
         final post = _posts[postIndex];
         final likes = _likes;
+        final liked = likes?.shown(post) ?? post;
         return PostCard(
           key: ValueKey(post.id),
-          post: likes?.shown(post) ?? post,
+          post: _comments?.shown(liked) ?? liked,
           now: now,
           highlighted: postIndex < _highlightedPostCount,
           onOpen: () => _openDetail(post),
