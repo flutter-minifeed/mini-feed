@@ -80,7 +80,11 @@ void main() {
     await binding.takeScreenshot('10_timeout_late_sent');
     debugPrint('[#20] timeout notice -> late save shown once');
 
-    // when: 서버 규칙이 쓰기를 거부하게 바뀐 뒤 댓글을 보낸다.
+    // when: 앞 안내가 전송 버튼을 가리지 않게 닫고, 서버 규칙이 쓰기를 거부하게 바뀐 뒤 댓글을 보낸다.
+    ScaffoldMessenger.of(
+      tester.element(find.byType(TextField)),
+    ).removeCurrentSnackBar();
+    await settle(tester);
     comments.delay = Duration.zero;
     await denyEmulatorWrites();
     await _send(tester, '거부될 댓글');
