@@ -315,6 +315,53 @@ void main() {
     expect(find.text('댓글 1'), findsOneWidget);
   });
 
+  testWidgets('10초 뒤 앞 댓글이 늦게 등록되면 안내가 닫히고 새로 쓴 초안은 보내지 않는다', (tester) async {
+    // given: 앞 댓글이 10초 넘게 걸려 응답 없음 안내가 떠 있고, 새 초안을 쓰고 있다.
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = FakeCommentRepository()..blockAddUntil = Completer<void>();
+    await _openApp(tester, posts: posts, comments: comments);
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+    await _send(tester, '앞 댓글');
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '새 초안');
+    await tester.pump();
+
+    // when
+    comments.blockAddUntil!.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('다시 시도'), findsNothing);
+    expect(find.text('앞 댓글'), findsOneWidget);
+    expect(_commentField(tester).controller!.text, '새 초안');
+    expect(comments.addRequestIds, hasLength(1));
+  });
+
+  testWidgets('실패 안내 뒤 입력을 고치고 다시 시도를 누르면 고친 내용을 보내지 않는다', (tester) async {
+    // given
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = FakeCommentRepository()..addError = StateError('권한 거부');
+    await _openApp(tester, posts: posts, comments: comments);
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+    await _send(tester, '실패한 댓글');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '고친 댓글');
+    await tester.pump();
+
+    // when
+    comments.addError = null;
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(comments.addRequestIds, hasLength(1));
+    expect(_commentField(tester).controller!.text, '고친 댓글');
+    expect(find.text('댓글 0'), findsOneWidget);
+  });
+
   testWidgets('10초가 지난 뒤 연결이 없다는 응답이 오면 오프라인 화면으로 바뀌어 입력이 막힌다', (tester) async {
     // given
     final comments = _OfflineCommentRepository()
