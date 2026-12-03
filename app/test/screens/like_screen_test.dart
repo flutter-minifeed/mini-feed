@@ -8,6 +8,7 @@ import 'package:minifeed/models/author.dart';
 import 'package:minifeed/models/comment.dart';
 import 'package:minifeed/models/post.dart';
 import 'package:minifeed/repository/like/like_repository.dart';
+import 'package:minifeed/repository/offline_exception.dart';
 import 'package:minifeed/repository/post/post_repository.dart';
 import 'package:minifeed/repository/repository_scope.dart';
 import 'package:minifeed/theme/app_theme.dart';
@@ -149,6 +150,70 @@ void main() {
     // then
     _expectHeart(tester, liked: false, count: 3);
     expect(find.text('좋아요를 반영하지 못했어요. 누르기 전 상태로 돌아갔어요.'), findsOneWidget);
+  });
+
+  testWidgets('연결이 없을 때 누른 좋아요는 그대로 보이고 연결되면 서버에 반영된다', (tester) async {
+    // given
+    final app = await _pumpFeed(tester);
+    app.likes.error = const OfflineException();
+
+    // when
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+    _expectHeart(tester, liked: true, count: 4);
+    expect(find.text('좋아요를 반영하지 못했어요. 누르기 전 상태로 돌아갔어요.'), findsNothing);
+    app.likes.error = null;
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    // then
+    _expectHeart(tester, liked: true, count: 4);
+    expect(app.posts.posts.single.likedByMe, isTrue);
+  });
+
+  testWidgets('연결이 돌아와 다시 보내는 중에 취소하면 취소까지 서버에 반영된다', (tester) async {
+    // given: 연결이 없을 때 켠 좋아요를 10초 뒤 다시 보내는 중이다.
+    final app = await _pumpFeed(tester);
+    app.likes.error = const OfflineException();
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+    app.likes.error = null;
+    final hold = app.likes.hold = Completer<void>();
+    await tester.pump(const Duration(seconds: 10));
+
+    // when: 응답 전에 취소한다.
+    await tester.tap(_like);
+    await tester.pump();
+    _expectHeart(tester, liked: false, count: 3);
+    hold.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    _expectHeart(tester, liked: false, count: 3);
+    expect(app.posts.posts.single.likedByMe, isFalse);
+    expect(app.likes.calls, 3);
+  });
+
+  testWidgets('연결이 없을 때 상세에서 누르고 나가도 연결되면 서버에 반영되고 피드에 보인다', (tester) async {
+    // given: 상세에서 연결 없이 하트를 눌렀다.
+    final app = await _pumpFeed(tester);
+    await tester.tap(find.byKey(const ValueKey('body-$_postId')));
+    await tester.pumpAndSettle();
+    app.likes.error = const OfflineException();
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+
+    // when: 상세를 나간 뒤 연결이 돌아온다.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    app.likes.error = null;
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(tester.takeException(), isNull);
+    _expectHeart(tester, liked: true, count: 4);
+    expect(app.posts.posts.single.likedByMe, isTrue);
   });
 
   testWidgets('실패 안내에서 다시 시도를 누르면 같은 좋아요를 다시 보낸다', (tester) async {
