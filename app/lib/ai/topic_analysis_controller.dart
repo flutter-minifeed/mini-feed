@@ -15,8 +15,8 @@ class TopicAnalysisController extends ChangeNotifier {
 
   final StartTopicWorker startWorker;
   final Duration timeout;
+  final _openWorkers = <ReceivePort>{};
   ReceivePort? _events;
-  StreamSubscription<dynamic>? _subscription;
   SendPort? _requests;
   TopicRequest? _active;
   TopicRequest? _pending;
@@ -73,28 +73,27 @@ class TopicAnalysisController extends ChangeNotifier {
 
   Future<void> _ensureWorker() async {
     final events = ReceivePort();
+    _openWorkers.add(events);
     _events = events;
-    _subscription = events.listen((message) => _handleEvent(events, message));
+    events.listen((message) => _handleEvent(events, message));
     try {
       await startWorker(events.sendPort);
     } catch (_) {
-      if (identical(_events, events)) _handleWorkerExit();
+      _handleWorkerExit(events);
     }
   }
 
   void _handleEvent(ReceivePort source, dynamic message) {
-    if (!identical(_events, source)) return;
-    if (message is SendPort) {
+    if (message == null) {
+      _handleWorkerExit(source);
+    } else if (!identical(_events, source)) {
+      // 시간 초과나 화면 종료 뒤에야 준비된 작업자도 모델을 해제한다.
+      if (message is SendPort) message.send(null);
+    } else if (message is SendPort) {
       _requests = message;
-      if (_disposed) {
-        message.send(null);
-      } else {
-        _startLatestInput();
-      }
+      _startLatestInput();
     } else if (message is TopicReply) {
       _handleResponse(message);
-    } else if (message == null) {
-      _handleWorkerExit();
     } else if (message is List) {
       // onError 뒤 onExit까지 받아 실제 종료와 포트 정리를 확인한다.
       _failCurrentRequest();
@@ -134,6 +133,7 @@ class TopicAnalysisController extends ChangeNotifier {
   void _handleTimeout(int requestId) {
     if (_disposed || requestId != _revision) return;
     _pending = null;
+    _retireWorker();
     _status = TopicAnalysisStatus.timedOut;
     notifyListeners();
   }
@@ -147,22 +147,24 @@ class TopicAnalysisController extends ChangeNotifier {
     }
   }
 
-  void _handleWorkerExit() {
+  void _retireWorker() {
+    // 네이티브 추론이 반환되면 기존 모델을 닫는다. 다음 입력은 독립적으로 시작한다.
+    _requests?.send(null);
     _active = null;
     _requests = null;
-    _events?.close();
     _events = null;
-    final subscription = _subscription;
-    _subscription = null;
-    _failCurrentRequest();
-    unawaited(_finishShutdown(subscription));
   }
 
-  Future<void> _finishShutdown(
-    StreamSubscription<dynamic>? subscription,
-  ) async {
-    await subscription?.cancel();
-    if (_disposed && _events == null && !_shutdown.isCompleted) {
+  void _handleWorkerExit(ReceivePort source) {
+    source.close();
+    _openWorkers.remove(source);
+    if (identical(_events, source)) {
+      _events = null;
+      _requests = null;
+      _active = null;
+      _failCurrentRequest();
+    }
+    if (_disposed && _openWorkers.isEmpty && !_shutdown.isCompleted) {
       _shutdown.complete();
     }
   }
@@ -172,9 +174,8 @@ class TopicAnalysisController extends ChangeNotifier {
     _disposed = true;
     _pending = null;
     _deadline?.cancel();
-    // 종료 요청은 실행 중 네이티브 추론 뒤에 처리되어 모델을 안전하게 닫는다.
-    _requests?.send(null);
-    if (_events == null && !_shutdown.isCompleted) _shutdown.complete();
+    _retireWorker();
+    if (_openWorkers.isEmpty) _shutdown.complete();
     super.dispose();
   }
 }

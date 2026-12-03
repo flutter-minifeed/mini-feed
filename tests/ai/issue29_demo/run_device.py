@@ -47,6 +47,9 @@ def build(commit, workspace):
     if not (app / target).exists():
         # 시연 진입점을 추가하기 전의 #89 커밋도 같은 입력으로 검사한다.
         shutil.copyfile(HERE.parents[2] / "app" / target, app / target)
+    recovery_demo = "integration_test/issue29_timeout_demo.dart"
+    if (app / recovery_demo).is_file():
+        target = recovery_demo
     fixture = (app / "test/fixtures/topic_input_cases.json").read_bytes()
     encoded = base64.b64encode(gzip.compress(fixture)).decode("ascii")
     flutter = shutil.which("flutter")

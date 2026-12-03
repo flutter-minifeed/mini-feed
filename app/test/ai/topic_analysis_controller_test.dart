@@ -205,28 +205,69 @@ void main() {
     expect(controller.status, TopicAnalysisStatus.timedOut);
   });
 
-  test('실행 중 요청이 시간 초과되어도 늦은 결과를 버리고 새 입력을 실행한다', () async {
+  test('시간 초과된 첫 응답이 없어도 새 문장을 분석하고 늦은 응답을 무시한다', () async {
     // given
-    final worker = ControlledTopicWorker();
+    final stalled = ControlledTopicWorker();
+    final replacement = ControlledTopicWorker();
+    var worker = stalled;
     final controller = TopicAnalysisController(
-      startWorker: worker.start,
-      timeout: const Duration(milliseconds: 20),
+      startWorker: (events) => worker.start(events),
+      timeout: const Duration(milliseconds: 200),
     );
-    controller.updateInput('A', keyboardVisible: false);
-    final first = await worker.nextRequest();
+    controller.updateInput('도서관에서 공부했어요', keyboardVisible: false);
+    final first = await stalled.nextRequest();
     await _status(controller, TopicAnalysisStatus.timedOut);
 
     // when
-    controller.updateInput('C', keyboardVisible: false);
-    worker.complete(first, _result);
-    final latest = await worker.nextRequest();
-    final previousVisible = controller.result;
-    worker.complete(latest, _result);
+    worker = replacement;
+    controller.updateInput('친구랑 제주도에 다녀왔어요', keyboardVisible: false);
+    final latest = await replacement.nextRequest().timeout(
+      const Duration(seconds: 2),
+    );
+    replacement.complete(latest, _result);
+    await _status(controller, TopicAnalysisStatus.ready);
+    stalled.complete(first, null);
+    await stalled.stopped.future;
+    controller.dispose();
+    await controller.shutdownComplete;
+
+    // then
+    expect(latest.input, '친구랑 제주도에 다녀왔어요');
+    expect(controller.status, TopicAnalysisStatus.ready);
+    expect(controller.result, _result);
+  });
+
+  test('준비 시간 초과 후 이전 작업자가 뒤늦게 시작하고 종료해도 새 분석을 완료한다', () async {
+    // given
+    final loading = Completer<void>();
+    final old = ControlledTopicWorker();
+    final current = ControlledTopicWorker();
+    var starts = 0;
+    final controller = TopicAnalysisController(
+      startWorker: (events) async {
+        if (++starts == 1) {
+          await loading.future;
+          await old.start(events);
+        } else {
+          await current.start(events);
+        }
+      },
+      timeout: const Duration(milliseconds: 200),
+    );
+    controller.updateInput('A', keyboardVisible: false);
+    await _status(controller, TopicAnalysisStatus.timedOut);
+
+    // when
+    controller.updateInput('B', keyboardVisible: false);
+    final latest = await current.nextRequest();
+    loading.complete();
+    await old.stopped.future;
+    current.complete(latest, _result);
     await _status(controller, TopicAnalysisStatus.ready);
 
     // then
-    expect(previousVisible, isNull);
-    expect(latest.input, 'C');
+    expect(old.received, isEmpty);
+    expect(latest.input, 'B');
     expect(controller.result, _result);
     controller.dispose();
     await controller.shutdownComplete;
