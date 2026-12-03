@@ -262,24 +262,25 @@ test('이미 있는 댓글을 다시 쓰면서 개수를 올리면 거부된다'
 });
 
 test('태그 40개로 게시한 글에도 댓글이 등록되고 태그는 그대로다', async () => {
-  // given
+  // given: #65 규칙으로 태그 40개 글을 게시한다.
   const db = authenticated(userA);
   const tags = Array.from({ length: 40 }, (_, index) => '태그_' + index);
   const tagged = doc(db, 'posts', 'tagged-post');
   await assertSucceeds(setDoc(tagged, {
-    ...comment(userA, { body: '태그가 많은 글' }),
+    authorId: userA,
+    ...profiles[userA],
+    body: '태그가 많은 글',
     tags,
+    createdAt: serverTimestamp(),
     likeCount: 0,
     commentCount: 0,
   }));
 
   // when
-  const request = runTransaction(db, async (transaction) => {
-    await transaction.get(tagged);
-    const ref = doc(db, 'posts', 'tagged-post', 'comments', 'request-1');
-    transaction.set(ref, comment(userA));
-    transaction.update(tagged, { commentCount: increment(1), lastCommentId: 'request-1' });
-  });
+  const request = writeBatch(db)
+    .set(doc(tagged, 'comments', 'request-1'), comment(userA))
+    .update(tagged, { commentCount: increment(1), lastCommentId: 'request-1' })
+    .commit();
 
   // then
   await assertSucceeds(request);
