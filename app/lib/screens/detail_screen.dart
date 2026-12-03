@@ -91,6 +91,11 @@ class _DetailScreenState extends State<DetailScreen> {
       _commentEvents = comments?.events
           .where((event) => event.postId == widget.postId)
           .listen(_onCommentEvent);
+      // 나가 있던 사이의 결과는 받지 못하므로, 확정되지 않은 본문을 입력에 되살린다.
+      final unsent = comments?.unsentBodyOf(widget.postId);
+      if (unsent != null && _commentController.text.isEmpty) {
+        _commentController.text = unsent;
+      }
     }
     // RepositoryScope.of는 initState에서 부를 수 없어서, 여기서 처음 한 번만 부른다.
     _data ??= _load(RepositoryScope.of(context));

@@ -23,6 +23,9 @@ abstract interface class CommentViewModel implements Listenable {
   /// 응답을 기다리는 중인지. 10초가 지나면 false가 되어 다시 보낼 수 있다.
   bool sendingOn(String postId);
 
+  /// 아직 확정되지 않은 본문. 보내는 중이거나 실패·응답 없음으로 끝나도 남는다.
+  String? unsentBodyOf(String postId);
+
   /// 등록하며 확정된 댓글 수가 더 크면 그 값을 쓴 사본. 댓글은 지우지 않아 줄지 않는다.
   Post shown(Post post);
 
@@ -64,6 +67,9 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
 
   @override
   bool sendingOn(String postId) => _timers.containsKey(postId);
+
+  @override
+  String? unsentBodyOf(String postId) => _pending[postId]?.body;
 
   @override
   Post shown(Post post) {
