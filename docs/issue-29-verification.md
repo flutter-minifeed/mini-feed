@@ -30,6 +30,8 @@ $commit = (Get-Content "$out/run.json" -Raw | ConvertFrom-Json).commit
 python -X utf8 tests/ai/issue29_demo/compare.py --ref $commit --log "$out/model.log"
 ```
 
+시간 초과 복구 검사에서는 첫 문장의 응답을 보류한다. 화면에 ‘분석 시간이 초과됐어요.’가 뜨면 ‘친구랑 제주도에 다녀왔어요’를 입력한 상태로 바꾸고 키보드가 닫힌 조건을 전달한다. 두 번째 문장은 기기 모델로 분석한다. 첫 응답을 뒤늦게 보낸 뒤에도 같은 점수와 추천 태그가 표시되면 `model.log`에 `[#29] timeout recovery`가 남는다.
+
 기본 검사 대상은 현재 커밋이다. 별도 ID의 테스트 앱을 설치하므로 기존 Mini Feed 데이터를 보존한다. 네트워크를 그대로 두고 테스트 앱의 인터넷 권한만 제거해 실행할 때는 `--mode app-only`를 쓴다. 시연은 모델과 태그 계산을 다루며, 글쓰기 화면의 키보드·서버 게시 동작은 아래의 교차 검사에 기록했다. [Galaxy S23 Ultra 비행기 모드 실측 결과](https://github.com/flutter-minifeed/mini-feed/issues/29#issuecomment-7369601625)
 
 ### USB로 합성 입력 9개 검사
