@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:minifeed/ai/live_topic_analysis.dart';
+import 'package:minifeed/ai/topic_analysis.dart';
+import 'package:minifeed/ai/topic_analysis_input.dart';
+import 'package:minifeed/ai/topic_worker.dart';
 import 'package:minifeed/models/compose_tag.dart';
 import 'package:minifeed/widgets/compose_tag_editor.dart';
 import 'package:minifeed/viewmodels/write_view_model.dart';
@@ -10,11 +14,11 @@ class WriteScreen extends StatefulWidget {
   const WriteScreen({
     super.key,
     required this.viewModel,
-    this.recommendedTags = const [],
+    this.startWorker = startTopicWorker,
   });
 
   final WriteViewModel viewModel;
-  final List<String> recommendedTags;
+  final StartTopicWorker startWorker;
 
   @override
   State<WriteScreen> createState() => _WriteScreenState();
@@ -134,9 +138,11 @@ class _WriteScreenState extends State<WriteScreen> {
       return;
     }
 
-    final message = viewModel.status == WriteStatus.timedOut
-        ? '응답이 늦어요. 입력한 글은 그대로 있고, 요청한 글은 나중에 게시될 수 있어요.'
-        : '올리지 못했어요. 입력한 글은 그대로 있어요.';
+    final message = switch (viewModel.status) {
+      WriteStatus.timedOut => '응답이 늦어요. 입력한 글은 그대로 있고, 요청한 글은 나중에 게시될 수 있어요.',
+      WriteStatus.tooLarge => '게시글이 저장 용량을 넘었어요. 입력은 그대로 있으니 본문이나 태그를 줄여 주세요.',
+      _ => '올리지 못했어요. 입력한 글은 그대로 있어요.',
+    };
     _messengerKey.currentState?.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
@@ -261,31 +267,19 @@ class _WriteScreenState extends State<WriteScreen> {
                       }),
                     ),
                   ),
-                  if (widget.recommendedTags.isNotEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          Text('이런 주제의 글 같아요', style: text.titleSmall),
-                          RecommendedTagChips(
-                            candidates: widget.recommendedTags,
-                            selected: _selection.names,
-                            onSelected: _isSaving
-                                ? null
-                                : (name) =>
-                                      _addTag(name, TagSource.recommended),
-                          ),
-                          Text('선택한 태그만 게시글에 추가돼요', style: text.bodySmall),
-                        ],
-                      ),
+                  LiveTopicAnalysis(
+                    input: buildTopicAnalysisInput(
+                      _body,
+                      manualTags: _selection.manualTags,
                     ),
+                    keyboardVisible:
+                        MediaQuery.viewInsetsOf(context).bottom > 0,
+                    startWorker: widget.startWorker,
+                    selected: _selection.names,
+                    onSelected: _isSaving
+                        ? null
+                        : (name) => _addTag(name, TagSource.recommended),
+                  ),
                 ],
               ),
             ),
