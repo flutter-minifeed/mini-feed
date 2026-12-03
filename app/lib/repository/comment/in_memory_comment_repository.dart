@@ -39,8 +39,33 @@ class InMemoryCommentRepository implements CommentRepository {
   Future<List<Comment>> getComments(String postId) async {
     // 게시글별로 골라 오래된 순으로 정렬한다. 없는 게시글이면 빈 목록이 된다.
     final result = _comments.where((c) => c.postId == postId).toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      ..sort(compareCommentsOldestFirst);
     return List.unmodifiable(result);
+  }
+
+  @override
+  Future<AddedComment?> addComment(
+    String postId,
+    String body, {
+    required Author author,
+    required String requestId,
+  }) async {
+    // Firestore처럼 요청 ID는 게시글마다 따로 본다.
+    final saved = _comments
+        .where((c) => c.postId == postId && c.id == requestId)
+        .firstOrNull;
+    final comment = saved != null
+        ? checkSameComment(saved, author: author, body: body)
+        : Comment(
+            id: requestId,
+            postId: postId,
+            author: author,
+            body: body,
+            createdAt: DateTime.now(),
+          );
+    if (saved == null) _comments.add(comment);
+    final count = _comments.where((c) => c.postId == postId).length;
+    return (comment: comment, commentCount: count);
   }
 }
 
