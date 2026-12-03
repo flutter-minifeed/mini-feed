@@ -67,7 +67,6 @@ class TopicAnalysisController extends ChangeNotifier {
     _pending = request;
     // 로드와 이전 추론의 대기 시간도 화면의 5초 제한에 포함한다.
     _deadline = Timer(timeout, () => _handleTimeout(request.requestId));
-    if (_events == null) unawaited(_ensureWorker());
     _startLatestInput();
   }
 
@@ -101,9 +100,14 @@ class TopicAnalysisController extends ChangeNotifier {
   }
 
   void _startLatestInput() {
-    if (_disposed || _requests == null || _active != null) return;
     final request = _pending;
-    if (request == null) return;
+    if (_disposed || request == null || _active != null) return;
+    if (_events == null) {
+      // 멈춘 작업자 하나를 대체하되, 연속 시간 초과로 모델이 계속 늘지 않게 한다.
+      if (_openWorkers.length < 2) unawaited(_ensureWorker());
+      return;
+    }
+    if (_requests == null) return;
     _pending = null;
     _active = request;
     _requests!.send(request);
@@ -164,6 +168,7 @@ class TopicAnalysisController extends ChangeNotifier {
       _active = null;
       _failCurrentRequest();
     }
+    _startLatestInput();
     if (_disposed && _openWorkers.isEmpty && !_shutdown.isCompleted) {
       _shutdown.complete();
     }

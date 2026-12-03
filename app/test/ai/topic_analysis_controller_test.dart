@@ -273,6 +273,42 @@ void main() {
     await controller.shutdownComplete;
   });
 
+  test('두 추론이 모두 멈추면 작업자 하나가 종료된 뒤 최신 입력만 실행한다', () async {
+    // given
+    final first = ControlledTopicWorker();
+    final second = ControlledTopicWorker();
+    final third = ControlledTopicWorker();
+    final workers = [first, second, third];
+    var starts = 0;
+    final controller = TopicAnalysisController(
+      startWorker: (events) => workers[starts++].start(events),
+      timeout: const Duration(milliseconds: 200),
+    );
+    controller.updateInput('A', keyboardVisible: false);
+    final requestA = await first.nextRequest();
+    await _status(controller, TopicAnalysisStatus.timedOut);
+    controller.updateInput('B', keyboardVisible: false);
+    final requestB = await second.nextRequest();
+    await _status(controller, TopicAnalysisStatus.timedOut);
+
+    // when
+    controller.updateInput('C', keyboardVisible: false);
+    final startsWhileBlocked = starts;
+    controller.updateInput('D', keyboardVisible: false);
+    first.complete(requestA, null);
+    final latest = await third.nextRequest();
+    third.complete(latest, _result);
+    await _status(controller, TopicAnalysisStatus.ready);
+    second.complete(requestB, null);
+    controller.dispose();
+    await controller.shutdownComplete;
+
+    // then
+    expect(startsWhileBlocked, 2);
+    expect(third.received.map((request) => request.input), ['D']);
+    expect(controller.result, _result);
+  });
+
   test('모델 준비가 실패한 뒤 입력을 바꾸면 다시 준비한다', () async {
     // given
     final worker = ControlledTopicWorker();

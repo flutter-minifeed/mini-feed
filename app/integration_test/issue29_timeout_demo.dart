@@ -52,7 +52,9 @@ void main() {
     // then
     expect(starts, 2);
     expect(result.scores, hasLength(8));
-    expect(tester.widget<TopicScores>(scores).result, same(result));
+    final displayed = tester.widget<TopicScores>(scores).result;
+    expect(displayed.scores, result.scores);
+    expect(displayed.candidates, result.candidates);
     debugPrintSynchronously(
       '[#29] timeout recovery: ${result.scores.length} scores, tags=${result.candidates}',
     );
