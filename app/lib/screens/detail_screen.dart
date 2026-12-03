@@ -68,6 +68,8 @@ class _DetailScreenState extends State<DetailScreen> {
   // #20 세션의 댓글 등록 뷰모델. 테스트처럼 위에 없으면 댓글을 보낼 수 없다.
   CommentViewModel? _commentViewModel;
   StreamSubscription<CommentEvent>? _commentEvents;
+  // 떠 있는 실패 안내와 다시 보낼 내용. 늦게라도 등록되면 그 안내를 닫는다.
+  ({String body, Object notice})? _failure;
 
   @override
   void initState() {
@@ -217,6 +219,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   void _sendComment(String body) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _failure = null;
     _commentViewModel?.submit(widget.postId, body);
   }
 
@@ -228,17 +231,24 @@ class _DetailScreenState extends State<DetailScreen> {
     switch (event.result) {
       case CommentResult.sent:
         if (holdsBody) _commentController.clear();
+        if (_failure?.body == event.body) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        }
         _syncCommentsWithCount();
       case CommentResult.offline:
         _reload();
       case CommentResult.failed:
         if (holdsBody) {
-          _showCommentFailure('댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.');
+          _showCommentFailure(
+            '댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.',
+            event.body,
+          );
         }
       case CommentResult.timedOut:
         if (holdsBody) {
           _showCommentFailure(
             '응답이 늦어요. 입력한 내용은 그대로 있고, 요청한 댓글은 나중에 등록될 수 있어요.',
+            event.body,
           );
         }
     }
@@ -254,9 +264,9 @@ class _DetailScreenState extends State<DetailScreen> {
     if (count > viewModel.commentsOf(widget.postId, read).length) _reload();
   }
 
-  // Figma '댓글 등록 실패'. 다시 시도는 같은 내용이면 같은 요청 ID로 보낸다.
-  void _showCommentFailure(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
+  // Figma '댓글 등록 실패'. 다시 시도는 실패한 내용을 같은 요청 ID로 보낸다.
+  void _showCommentFailure(String message, String body) {
+    final notice = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         content: Row(
@@ -266,16 +276,22 @@ class _DetailScreenState extends State<DetailScreen> {
             Expanded(child: Text(message)),
           ],
         ),
-        action: SnackBarAction(label: '다시 시도', onPressed: _retryComment),
+        action: SnackBarAction(
+          label: '다시 시도',
+          onPressed: () => _retryComment(body),
+        ),
       ),
     );
+    _failure = (body: body, notice: notice);
+    notice.closed.then((_) {
+      if (identical(_failure?.notice, notice)) _failure = null;
+    });
   }
 
-  void _retryComment() {
-    final body = _commentController.text.trim();
-    if (!mounted || _shown?.comments == null || !CommentInput.canSend(body)) {
-      return;
-    }
+  // 입력을 고쳤으면 새 댓글이라 전송 버튼으로만 보낸다.
+  void _retryComment(String body) {
+    if (!mounted || _shown?.comments == null) return;
+    if (_commentController.text.trim() != body) return;
     _sendComment(body);
   }
 
