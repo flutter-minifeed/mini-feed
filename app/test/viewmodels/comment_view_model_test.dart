@@ -226,6 +226,25 @@ void main() {
     expect(viewModel.sendingOn(_postId), isFalse);
   });
 
+  testWidgets('같은 요청 ID 중 하나가 저장되면 남은 요청의 결과는 알리지 않는다', (tester) async {
+    start();
+
+    // given: 10초가 지나 같은 본문을 다시 보내 두 요청이 함께 떠 있다.
+    viewModel.submit(_postId, '댓글');
+    await tester.pump(const Duration(seconds: 10));
+    viewModel.submit(_postId, '댓글');
+
+    // when: 앞 요청이 저장된 뒤 다시 보낸 요청이 실패한다.
+    repository.replies.first.complete(_added('c-1'));
+    await tester.pump();
+    repository.replies.last.completeError(StateError('늦은 실패'));
+    await tester.pump();
+
+    // then
+    expect(results, [CommentResult.timedOut, CommentResult.sent]);
+    expect(viewModel.sendingOn(_postId), isFalse);
+  });
+
   test('읽은 목록에 없는 확정 댓글만 더하고 작성 시각 순서를 지킨다', () async {
     start();
 
