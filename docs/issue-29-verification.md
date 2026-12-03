@@ -10,6 +10,30 @@
 
 ## 실행 방법
 
+### 실기기 시연
+
+PR #89를 체크아웃한 뒤 저장소 루트에서 실행한다. Flutter·Android SDK·ADB와 Python 3.10 이상이 필요하다. Python 가상환경에서 `python -m pip install numpy tflite`를 한 번 실행한다. 아래는 PowerShell 예시다.
+
+```powershell
+adb devices -l
+$serial = Read-Host 'device 상태인 기기 ID'
+$out = Join-Path $env:TEMP ('mini-feed-29-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+python -X utf8 tests/ai/issue29_demo/run_device.py --device $serial --mode offline --out "$out"
+```
+
+1. 안내가 나오면 휴대폰에서 비행기 모드를 켜고 Wi-Fi를 끈다. 무선 ADB가 끊긴 동안에도 기기에서 검사가 계속된다. 기기에서 종료 알림을 확인한 뒤 원래 연결을 복구한다.
+2. 터미널에서 빈 입력의 **추천 없음**, 정상 문장과 직접 입력 태그의 **추천 결과**를 차례로 보여준다. 각 줄은 실기기와 독립 Python 계산의 점수 차이도 출력한다. 마지막에 합성 입력 9개(72개 점수)와 팀 기준 입력 7개(56개 점수)의 결과가 각각 표시된다.
+3. 결과 폴더의 `before`와 `after`에서 비행기 모드 켜짐·Wi-Fi 꺼짐·기본 네트워크 없음을 확인한다. `run.json`에는 검사 커밋과 APK 해시, `model.log`에는 모델 로드·최초·반복 추론 시간이 남는다. 같은 로그를 재시연하려면 아래 명령을 사용한다.
+
+```powershell
+$commit = (Get-Content "$out/run.json" -Raw | ConvertFrom-Json).commit
+python -X utf8 tests/ai/issue29_demo/compare.py --ref $commit --log "$out/model.log"
+```
+
+기본 검사 대상은 현재 커밋이다. 별도 ID의 테스트 앱을 설치하므로 기존 Mini Feed 데이터를 보존한다. 네트워크를 그대로 두고 테스트 앱의 인터넷 권한만 제거해 실행할 때는 `--mode app-only`를 쓴다. 시연은 모델과 태그 계산을 다루며, 글쓰기 화면의 키보드·서버 게시 동작은 아래의 교차 검사에 기록했다. [Galaxy S23 Ultra 비행기 모드 실측 결과](https://github.com/flutter-minifeed/mini-feed/issues/29#issuecomment-7369601625)
+
+### USB로 합성 입력 9개 검사
+
 Android 기기를 USB로 연결하고 비행기 모드를 켠 뒤 Wi-Fi를 끈다. 저장소의 Android 앱 설정을 준비하고 `app/`에서 다음을 실행한다.
 
 ```sh
