@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minifeed/models/author.dart';
 import 'package:minifeed/service/auth/firebase_auth_service.dart';
@@ -9,6 +13,18 @@ import 'package:minifeed/widgets/offline_banner.dart';
 /// USB 기기 검사가 함께 쓰는 로컬 데모 에뮬레이터 접속과 화면 대기.
 /// 에뮬레이터 실행과 `adb reverse` 설정은 README의 #13 절차를 따른다.
 const emulatorProject = 'demo-minifeed-repositories';
+
+// 읽기만 허용해 좋아요·댓글 트랜잭션의 쓰기를 서버가 거부하게 한다.
+const _denyWrites = '''
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read: if request.auth != null;
+    }
+  }
+}
+''';
 
 Future<void> settle(WidgetTester tester) => tester.pumpAndSettle(
   const Duration(milliseconds: 100),
@@ -70,4 +86,66 @@ Future<EmulatorClient> openEmulatorClient(
     initialize: () async {},
   ).signIn();
   return (auth: auth, firestore: firestore, author: profile.author);
+}
+
+// 이미 보이면 스크롤하지 않는다. 다른 글이 화면 밖으로 밀려나지 않게 한다.
+Future<void> showOnScreen(WidgetTester tester, String key) async {
+  await Scrollable.ensureVisible(
+    tester.element(find.byKey(ValueKey(key), skipOffstage: false)),
+    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+  );
+  await settle(tester);
+}
+
+String emulatorDocumentPath(String path) =>
+    '/v1/projects/$emulatorProject/databases/(default)/documents/$path';
+
+// 화면과 대조할 서버 기록. 문서가 없으면 null이다.
+Future<Map<String, Object?>?> emulatorDocument(String path) =>
+    emulatorRequest('GET', emulatorDocumentPath(path));
+
+// owner 토큰은 에뮬레이터에서만 규칙을 건너뛴다.
+Future<Map<String, Object?>?> emulatorRequest(
+  String method,
+  String path, [
+  Object? body,
+]) async {
+  final client = HttpClient();
+  try {
+    final request = await client.openUrl(
+      method,
+      Uri.parse('http://127.0.0.1:8080$path'),
+    );
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer owner');
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode(body));
+    }
+    final response = await request.close();
+    final text = await response.transform(utf8.decoder).join();
+    if (method == 'GET' && response.statusCode == HttpStatus.notFound) {
+      return null;
+    }
+    if (response.statusCode >= 300) {
+      throw StateError('$method $path -> ${response.statusCode} $text');
+    }
+    return text.isEmpty ? const {} : jsonDecode(text) as Map<String, Object?>;
+  } finally {
+    client.close();
+  }
+}
+
+// 바꾼 규칙은 에뮬레이터를 다시 켜면 firestore.rules로 돌아온다.
+Future<void> denyEmulatorWrites() async {
+  await emulatorRequest(
+    'PUT',
+    '/emulator/v1/projects/$emulatorProject:securityRules',
+    {
+      'rules': {
+        'files': [
+          {'content': _denyWrites},
+        ],
+      },
+    },
+  );
 }

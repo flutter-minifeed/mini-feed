@@ -119,6 +119,25 @@ void main() {
     expect(repository.requestIds.last, repository.requestIds.first);
   });
 
+  test('확정되기 전까지 본문을 남기고, 등록되면 지운다', () async {
+    start();
+
+    // given
+    viewModel.submit(_postId, '댓글');
+    expect(viewModel.unsentBodyOf(_postId), '댓글');
+    repository.replies.single.completeError(StateError('권한 거부'));
+    await _flush();
+    expect(viewModel.unsentBodyOf(_postId), '댓글');
+
+    // when
+    viewModel.submit(_postId, '댓글');
+    repository.replies.last.complete(_added('c-1'));
+    await _flush();
+
+    // then
+    expect(viewModel.unsentBodyOf(_postId), isNull);
+  });
+
   test('본문을 고치거나 등록에 성공한 뒤 보내면 새 요청 ID를 쓴다', () async {
     start();
 
