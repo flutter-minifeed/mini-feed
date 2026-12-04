@@ -40,4 +40,15 @@ class Post {
     commentCount: commentCount,
     likedByMe: likedByMe,
   );
+
+  Post withCommentCount(int commentCount) => Post(
+    id: id,
+    author: author,
+    body: body,
+    tags: tags,
+    createdAt: createdAt,
+    likeCount: likeCount,
+    commentCount: commentCount,
+    likedByMe: likedByMe,
+  );
 }
