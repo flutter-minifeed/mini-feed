@@ -6,8 +6,11 @@ import 'package:minifeed/main.dart';
 import 'package:minifeed/models/author.dart';
 import 'package:minifeed/models/comment.dart';
 import 'package:minifeed/models/post.dart';
+import 'package:minifeed/repository/comment/comment_repository.dart';
 import 'package:minifeed/repository/repository_scope.dart';
 import 'package:minifeed/screens/detail_screen.dart';
+import 'package:minifeed/viewmodels/comment_scope.dart';
+import 'package:minifeed/viewmodels/comment_view_model.dart';
 import 'package:minifeed/viewmodels/write_view_model.dart';
 
 import '../helpers/test_app.dart';
@@ -217,15 +220,42 @@ Future<_DeleteRepository> _openFeed(
       ),
     );
   }
+  final comments = commentRepository ?? _PostAwareComments(repo);
   await tester.pumpWidget(
     RepositoryScope(
       postRepository: repo,
-      commentRepository: commentRepository ?? FakeCommentRepository(),
-      child: MyApp(
-        createWriteViewModel: () => WriteViewModelImpl(repository: repo),
+      commentRepository: comments,
+      child: CommentScope(
+        viewModel: CommentViewModelImpl(repository: comments, author: testUser),
+        child: MyApp(
+          createWriteViewModel: () => WriteViewModelImpl(repository: repo),
+        ),
       ),
     ),
   );
   await tester.pumpAndSettle();
   return repo;
+}
+
+// Firestore 저장소처럼 글이 없으면 댓글을 저장하지 않고 null을 돌려준다.
+class _PostAwareComments extends FakeCommentRepository {
+  _PostAwareComments(this._posts);
+
+  final FakePostRepository _posts;
+
+  @override
+  Future<AddedComment?> addComment(
+    String postId,
+    String body, {
+    required Author author,
+    required String requestId,
+  }) async {
+    if (!_posts.posts.any((post) => post.id == postId)) return null;
+    return super.addComment(
+      postId,
+      body,
+      author: author,
+      requestId: requestId,
+    );
+  }
 }
