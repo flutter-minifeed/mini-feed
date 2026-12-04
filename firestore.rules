@@ -142,16 +142,44 @@ service cloud.firestore {
           || (after == before - 1 && exists(like) && !existsAfter(like)));
     }
 
+    function validCommentBody(body) {
+      let maxGraphemes = 200;
+      return body is string && !isBlankPostBody(body)
+        && (body.size() <= maxGraphemes || countGraphemes(body) <= maxGraphemes);
+    }
+
+    // 게시글 규칙은 어떤 댓글이 생겼는지 모르므로 새 댓글 ID를 lastCommentId로 함께 적게 한다.
+    function isCommentAdded(postId) {
+      let before = resource.data.commentCount;
+      let after = request.resource.data.commentCount;
+      let commentId = request.resource.data.get('lastCommentId', null);
+      let comment = /databases/$(database)/documents/posts/$(postId)/comments/$(commentId);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'lastCommentId'])
+        && after is int
+        && after == before + 1
+        && commentId is string
+        && !exists(comment)
+        && existsAfter(comment);
+    }
+
     match /posts/{postId} {
       allow get, list: if request.auth != null;
       allow create: if request.auth != null && validNewPost(request.resource.data);
-      allow update: if request.auth != null && isLikeToggle(postId);
+      allow update: if request.auth != null
+        && (isLikeToggle(postId) || isCommentAdded(postId));
       allow delete: if false;
 
       match /comments/{commentId} {
         allow get, list: if request.auth != null
           && exists(/databases/$(database)/documents/posts/$(postId));
-        allow write: if false;
+        allow create: if request.auth != null
+          && hasExactly(request.resource.data, ['authorId', 'nickName', 'colorIndex', 'body', 'createdAt'])
+          && hasValidPostAuthorFields(request.resource.data)
+          && request.resource.data.createdAt == request.time
+          && validCommentBody(request.resource.data.body)
+          && matchesAuthorProfile(request.resource.data)
+          && getAfter(postPath(postId)).data.commentCount == get(postPath(postId)).data.commentCount + 1
+          && getAfter(postPath(postId)).data.get('lastCommentId', null) == commentId;
       }
 
       // #18 누가 눌렀는지는 본인 문서만 읽는다. 목록 조회는 막는다.
