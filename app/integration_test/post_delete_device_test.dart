@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:minifeed/main.dart';
 import 'package:minifeed/repository/like/firestore_like_repository.dart';
+import 'package:minifeed/viewmodels/comment_scope.dart';
+import 'package:minifeed/viewmodels/comment_view_model.dart';
 import 'package:minifeed/viewmodels/like_scope.dart';
 import 'package:minifeed/viewmodels/like_view_model.dart';
 import 'package:minifeed/repository/comment/firestore_comment_repository.dart';
@@ -37,15 +39,24 @@ void main() {
       ),
     );
     addTearDown(likes.dispose);
+    final commentRepository = FirestoreCommentRepository(firestore: owner.db);
+    final comments = CommentViewModelImpl(
+      repository: commentRepository,
+      author: owner.posts.currentUser,
+    );
+    addTearDown(comments.dispose);
     await tester.pumpWidget(
       RepositoryScope(
         postRepository: owner.posts,
-        commentRepository: FirestoreCommentRepository(firestore: owner.db),
+        commentRepository: commentRepository,
         child: LikeScope(
           viewModel: likes,
-          child: MyApp(
-            createWriteViewModel: () =>
-                WriteViewModelImpl(repository: owner.posts),
+          child: CommentScope(
+            viewModel: comments,
+            child: MyApp(
+              createWriteViewModel: () =>
+                  WriteViewModelImpl(repository: owner.posts),
+            ),
           ),
         ),
       ),
