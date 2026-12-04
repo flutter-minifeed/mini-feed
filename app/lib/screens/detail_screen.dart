@@ -49,6 +49,7 @@ class _DetailScreenState extends State<DetailScreen> {
   // 오프라인에서 다시 불러올 때만 새 작업으로 바꾼다.
   Future<_DetailData?>? _data;
   bool _actionPending = false;
+  bool _leaving = false;
   Timer? _offlineRetry;
 
   // 다시 읽기가 겹치면 마지막으로 시작한 읽기의 결과만 상태에 반영한다.
@@ -243,6 +244,9 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Future<void> _noticeAndLeave() async {
+    // 글 읽기와 댓글 등록이 함께 삭제를 알아도 안내는 한 번만 띄운다.
+    if (_leaving) return;
+    _leaving = true;
     await showDeletedPostNotice(context);
     _leaveDeletedPost();
   }
@@ -289,6 +293,10 @@ class _DetailScreenState extends State<DetailScreen> {
             '댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.',
             event.body,
           );
+        }
+      case CommentResult.deleted:
+        if (ModalRoute.of(context)?.isCurrent == true) {
+          unawaited(_noticeAndLeave());
         }
       case CommentResult.timedOut:
         if (holdsBody) {
