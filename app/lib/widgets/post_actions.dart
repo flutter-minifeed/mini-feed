@@ -48,7 +48,9 @@ Future<bool> handlePostMenu(
     context: context,
     builder: (_) => _DeleteDialog(deletePost: deletePost),
   );
-  return context.mounted && deleted != null;
+  if (!context.mounted || deleted == null) return false;
+  if (!deleted) await showDeletedPostNotice(context);
+  return true;
 }
 
 class _DeleteDialog extends StatefulWidget {
@@ -109,4 +111,24 @@ class _DeleteDialogState extends State<_DeleteDialog> {
       ),
     );
   }
+}
+
+Future<void> showDeletedPostNotice(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: const Icon(Icons.info_outline),
+      title: const Text('삭제된 글이에요'),
+      content: const Text(
+        '작성자가 이 글을 지웠어요. 확인을 누르면 피드로 돌아가요.',
+        textAlign: TextAlign.center,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('확인'),
+        ),
+      ],
+    ),
+  );
 }

@@ -49,6 +49,7 @@ class _DetailScreenState extends State<DetailScreen> {
   // 오프라인에서 다시 불러올 때만 새 작업으로 바꾼다.
   Future<_DetailData?>? _data;
   bool _actionPending = false;
+  bool _leaving = false;
   Timer? _offlineRetry;
 
   // 다시 읽기가 겹치면 마지막으로 시작한 읽기의 결과만 상태에 반영한다.
@@ -147,6 +148,18 @@ class _DetailScreenState extends State<DetailScreen> {
     // 좋아요는 뷰모델이 지켜서, 댓글을 기다리는 동안 누른 하트도 풀리지 않는다.
     final likes = _likes;
     final ticket = likes?.startRead();
+    List<Comment>? comments;
+    try {
+      comments = await repositories.commentRepository.getComments(
+        widget.postId,
+      );
+      if (isLatest()) _markCommentsLoaded(true);
+    } on OfflineException {
+      if (isLatest()) {
+        _markCommentsLoaded(false);
+        _scheduleOfflineRetry();
+      }
+    }
     final PostRead? read;
     try {
       read = await repositories.postRepository.getPostById(widget.postId);
@@ -158,21 +171,19 @@ class _DetailScreenState extends State<DetailScreen> {
       }
       rethrow;
     }
-    if (read == null) return null;
+    if (read == null) {
+      if (mounted &&
+          isLatest() &&
+          widget.onRemoved != null &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        unawaited(_noticeAndLeave());
+      }
+      return null;
+    }
     final post = read.post;
     // 출처는 글을 읽은 시점 기준이다. 댓글을 서버에서 읽었어도 글이 캐시에서 왔으면 캐시 값이다.
     if (ticket != null) {
       likes!.applyRead(ticket, [post], fromServer: !read.fromCache);
-    }
-    List<Comment>? comments;
-    try {
-      comments = await repositories.commentRepository.getComments(post.id);
-      if (isLatest()) _markCommentsLoaded(true);
-    } on OfflineException {
-      if (isLatest()) {
-        _markCommentsLoaded(false);
-        _scheduleOfflineRetry();
-      }
     }
     return (post: post, comments: comments);
   }
@@ -248,10 +259,11 @@ class _DetailScreenState extends State<DetailScreen> {
         _reload();
       case CommentResult.failed:
         if (holdsBody) {
-          _showCommentFailure(
-            '댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.',
-            event.body,
-          );
+          _showCommentFailure('댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.', event.body);
+        }
+      case CommentResult.deleted:
+        if (ModalRoute.of(context)?.isCurrent == true) {
+          unawaited(_noticeAndLeave());
         }
       case CommentResult.timedOut:
         if (holdsBody) {
@@ -308,6 +320,13 @@ class _DetailScreenState extends State<DetailScreen> {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     widget.onRemoved?.call();
     Navigator.of(context).pop();
+  }
+
+  Future<void> _noticeAndLeave() async {
+    if (_leaving) return;
+    _leaving = true;
+    await showDeletedPostNotice(context);
+    _leaveDeletedPost();
   }
 
   Future<void> _openMenu(Post post) async {
@@ -438,9 +457,8 @@ class _OfflineComments extends StatelessWidget {
           Expanded(
             child: Text(
               '오프라인이라 댓글을 불러올 수 없어요. 연결되면 자동으로 다시 불러와요.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
           ),
         ],

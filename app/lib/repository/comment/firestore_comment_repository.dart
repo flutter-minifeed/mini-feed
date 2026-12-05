@@ -81,7 +81,18 @@ class FirestoreCommentRepository implements CommentRepository {
       if (saved == null) return null;
 
       // 서버가 정한 작성 시각을 읽어 돌려준다.
-      final comment = _toComment(await ref.get(_server), postId);
+      final DocumentSnapshot<Map<String, dynamic>> snapshot;
+      try {
+        snapshot = await ref.get(_server);
+      } on FirebaseException catch (error) {
+        // 댓글 저장 직후 글이 삭제되면 서버가 댓글 다시 읽기도 거부한다.
+        if (error.code == 'permission-denied' &&
+            !(await post.get(_server)).exists) {
+          return null;
+        }
+        rethrow;
+      }
+      final comment = _toComment(snapshot, postId);
       if (!saved.created) {
         checkSameComment(comment, author: author, body: body);
       }
