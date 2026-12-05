@@ -14,6 +14,7 @@ import '../viewmodels/like_view_model.dart';
 import '../widgets/comment_input.dart';
 import '../widgets/comment_tile.dart';
 import '../widgets/offline_banner.dart';
+import '../widgets/post_actions.dart';
 import '../widgets/post_card.dart';
 
 // 상세 화면이 한 번에 불러오는 글과 댓글 목록.
@@ -29,10 +30,12 @@ class DetailScreen extends StatefulWidget {
     super.key,
     required this.postId,
     this.focusComment = false,
+    this.onRemoved,
   });
 
   final String postId;
   final bool focusComment;
+  final VoidCallback? onRemoved;
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -45,6 +48,7 @@ class _DetailScreenState extends State<DetailScreen> {
   // 글·댓글을 불러오는 작업. 화면을 다시 그려도 새로 부르지 않게 한 번만 만든다.
   // 오프라인에서 다시 불러올 때만 새 작업으로 바꾼다.
   Future<_DetailData?>? _data;
+  bool _actionPending = false;
   Timer? _offlineRetry;
 
   // 다시 읽기가 겹치면 마지막으로 시작한 읽기의 결과만 상태에 반영한다.
@@ -300,6 +304,28 @@ class _DetailScreenState extends State<DetailScreen> {
     _sendComment(body);
   }
 
+  void _leaveDeletedPost() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    widget.onRemoved?.call();
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _openMenu(Post post) async {
+    if (_actionPending) return;
+    _actionPending = true;
+    final repository = RepositoryScope.of(context).postRepository;
+    try {
+      final removed = await handlePostMenu(
+        context,
+        own: post.author.id == repository.currentUser.id,
+        deletePost: () => repository.deletePost(post.id),
+      );
+      if (removed) _leaveDeletedPost();
+    } finally {
+      _actionPending = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -349,6 +375,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     PostCard(
                       post: post,
                       now: now,
+                      onMore: () => _openMenu(data.post),
                       onComments: _focusCommentInput,
                       onLike: likes == null
                           ? null
