@@ -28,6 +28,14 @@ class FakePostRepository implements PostRepository {
   final Author currentUser;
 
   @override
+  Future<bool> deletePost(String id) async {
+    final post = (await getPostById(id))?.post;
+    if (post == null) return false;
+    if (post.author.id != currentUser.id) throw StateError('본인 글만 삭제할 수 있어요.');
+    return posts.remove(post);
+  }
+
+  @override
   Future<List<Post>> getPosts() async => List.unmodifiable(posts);
 
   @override
@@ -83,6 +91,42 @@ class FakeCommentRepository implements CommentRepository {
   @override
   Future<List<Comment>> getComments(String postId) async =>
       comments.where((comment) => comment.postId == postId).toList();
+
+  @override
+  Future<AddedComment?> addComment(
+    String postId,
+    String body, {
+    required Author author,
+    required String requestId,
+  }) async {
+    addRequestIds.add(requestId);
+    await blockAddUntil?.future;
+    final error = addError;
+    if (error != null) throw error;
+    final saved = comments
+        .where((c) => c.postId == postId && c.id == requestId)
+        .firstOrNull;
+    final comment = saved != null
+        ? checkSameComment(saved, author: author, body: body)
+        : Comment(
+            id: requestId,
+            postId: postId,
+            author: author,
+            body: body,
+            createdAt: DateTime.now(),
+          );
+    if (saved == null) comments.add(comment);
+    final count = comments.where((c) => c.postId == postId).length;
+    return (comment: comment, commentCount: count);
+  }
+
+  final List<String> addRequestIds = [];
+
+  /// 있으면 등록 요청이 끝날 때까지 기다린다(응답 지연·중복 탭 재현).
+  Completer<void>? blockAddUntil;
+
+  /// 있으면 등록 요청이 저장하지 않고 이 오류를 던진다.
+  Object? addError;
 }
 
 Future<FakePostRepository> pumpApp(WidgetTester tester) async {

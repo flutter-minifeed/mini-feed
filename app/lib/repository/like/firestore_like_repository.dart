@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../offline_exception.dart';
 import 'like_repository.dart';
 
 /// `posts/{postId}/likes/{uid}` 문서 하나가 좋아요 하나다.
@@ -7,13 +10,48 @@ import 'like_repository.dart';
 class FirestoreLikeRepository implements LikeRepository {
   FirestoreLikeRepository({required this._firestore, required this._userId});
 
+  static const _server = GetOptions(source: Source.server);
+
   final FirebaseFirestore _firestore;
 
   /// 좋아요 문서 ID로 쓰는 현재 사용자 UID.
   final String _userId;
 
   @override
-  Future<LikeState?> setLike(String postId, {required bool liked}) {
+  Future<LikeState?> setLike(String postId, {required bool liked}) async {
+    final LikeState? result;
+    try {
+      result = await _saveInTransaction(postId, liked: liked);
+    } on FirebaseException catch (error) {
+      final connectionError = _connectionErrorOf(error);
+      if (connectionError == null) rethrow;
+      throw connectionError;
+    }
+    if (result != null) unawaited(_cacheServerCopy(postId));
+    return result;
+  }
+
+  // #15·#14 계약대로 연결 없음과 저장됐는지 모르는 시한 초과를 거부와 구분한다(#19).
+  static Object? _connectionErrorOf(FirebaseException error) =>
+      switch (error.code) {
+        'unavailable' => const OfflineException(),
+        'deadline-exceeded' => TimeoutException(error.message),
+        _ => null,
+      };
+
+  // 트랜잭션은 기기 캐시를 바꾸지 않는다. 앱을 오프라인으로 다시 켜도 내 좋아요가 보이도록
+  // 저장한 글과 내 좋아요를 서버에서 한 번 더 읽어 캐시에 남긴다. 실패는 무시한다(#19).
+  Future<void> _cacheServerCopy(String postId) async {
+    try {
+      final post = _firestore.collection('posts').doc(postId);
+      await Future.wait([
+        post.get(_server),
+        post.collection('likes').doc(_userId).get(_server),
+      ]);
+    } catch (_) {}
+  }
+
+  Future<LikeState?> _saveInTransaction(String postId, {required bool liked}) {
     final post = _firestore.collection('posts').doc(postId);
     final like = post.collection('likes').doc(_userId);
 

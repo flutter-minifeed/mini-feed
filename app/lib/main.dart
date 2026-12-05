@@ -1,15 +1,19 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'repository/comment/firestore_comment_repository.dart';
 import 'repository/like/firestore_like_repository.dart';
 import 'repository/post/firestore_post_repository.dart';
+import 'repository/report/firestore_report_repository.dart';
 import 'repository/repository_scope.dart';
 import 'screens/feed_screen.dart';
 import 'screens/session_gate.dart';
 import 'service/auth/firebase_auth_service.dart';
 import 'theme/app_theme.dart';
+import 'viewmodels/comment_scope.dart';
+import 'viewmodels/comment_view_model.dart';
 import 'viewmodels/like_scope.dart';
 import 'viewmodels/like_view_model.dart';
 import 'viewmodels/write_view_model.dart';
@@ -37,14 +41,28 @@ Future<void> main() async {
             userId: author.id,
           ),
         );
+        final commentRepository = FirestoreCommentRepository(
+          firestore: firestore,
+        );
+        final commentViewModel = CommentViewModelImpl(
+          repository: commentRepository,
+          author: author,
+        );
         return RepositoryScope(
           postRepository: postRepository,
-          commentRepository: FirestoreCommentRepository(firestore: firestore),
+          commentRepository: commentRepository,
+          reportRepository: FirestoreReportRepository(
+            firestore: firestore,
+            auth: FirebaseAuth.instance,
+          ),
           child: LikeScope(
             viewModel: likeViewModel,
-            child: MyApp(
-              createWriteViewModel: () =>
-                  WriteViewModelImpl(repository: postRepository),
+            child: CommentScope(
+              viewModel: commentViewModel,
+              child: MyApp(
+                createWriteViewModel: () =>
+                    WriteViewModelImpl(repository: postRepository),
+              ),
             ),
           ),
         );

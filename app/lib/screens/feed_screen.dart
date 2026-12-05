@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/comment_scope.dart';
+import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
 import '../viewmodels/like_view_model.dart';
 import '../viewmodels/write_view_model.dart';
 import '../widgets/offline_banner.dart';
+import '../widgets/post_actions.dart';
 import '../widgets/post_card.dart';
 import 'detail_screen.dart';
 import 'write_screen.dart';
@@ -25,6 +28,7 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> {
   final _scrollController = ScrollController();
   PostRepository? _repository;
+  final _removedIds = <String>{};
   List<Post> _posts = const [];
   // 게시 결과로 먼저 표시했지만 아직 페이지 조회로 확인하지 않은 글.
   final _unpagedPostIds = <String>{};
@@ -44,10 +48,13 @@ class _FeedScreenState extends State<FeedScreen> {
   // 캐시는 일부 글만 남아 있을 수 있어서, 서버 페이지가 오면 이어 붙이지 않고 바꾼다.
   bool _listFromCache = false;
   Timer? _offlineRetry;
+  bool _menuOpen = false;
   int _requestId = 0;
   // #18 피드와 상세가 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
   StreamSubscription<LikeFailureEvent>? _likeFailures;
+  // #20 상세에서 등록한 댓글 수. 테스트처럼 위에 없을 수 있다.
+  CommentViewModel? _comments;
 
   @override
   void initState() {
@@ -64,9 +71,11 @@ class _FeedScreenState extends State<FeedScreen> {
       _likes = likes;
       _likeFailures = likes?.failures.listen(_showLikeFailure);
     }
+    _comments = CommentScope.maybeOf(context);
     final repository = RepositoryScope.of(context).postRepository;
     if (repository != _repository) {
       _repository = repository;
+      _removedIds.clear();
       _posts = const [];
       _unpagedPostIds.clear();
       _nextCursor = null;
@@ -98,7 +107,9 @@ class _FeedScreenState extends State<FeedScreen> {
 
     try {
       final page = await _readPage(repository.getPostPage);
-      final posts = page.posts;
+      final posts = page.posts
+          .where((post) => !_removedIds.contains(post.id))
+          .toList();
       if (!mounted || requestId != _requestId) return;
 
       final previousFirst = _posts.firstOrNull;
@@ -221,7 +232,10 @@ class _FeedScreenState extends State<FeedScreen> {
               )
               .toList()
         : <Post>[];
-    _posts = [...page.posts, ...tail];
+    _posts = [
+      ...page.posts.where((post) => !_removedIds.contains(post.id)),
+      ...tail,
+    ];
     _unpagedPostIds.clear();
     if (tail.isEmpty) _nextCursor = page.nextCursor;
   }
@@ -265,7 +279,12 @@ class _FeedScreenState extends State<FeedScreen> {
       final ids = _posts.map((post) => post.id).toSet();
       final wasOffline = _offline;
       setState(() {
-        _posts = [..._posts, ...page.posts.where((post) => ids.add(post.id))];
+        _posts = [
+          ..._posts,
+          ...page.posts.where(
+            (post) => !_removedIds.contains(post.id) && ids.add(post.id),
+          ),
+        ];
         _highlightedPostCount = _countHighlightedPosts();
         _nextCursor = page.nextCursor;
         _loadingMore = false;
@@ -358,7 +377,10 @@ class _FeedScreenState extends State<FeedScreen> {
   String get _newPostsLabel {
     final page = _pendingPage!;
     // 한 페이지가 모두 새 글이면 전체 개수를 단정하지 않는다.
-    return page.nextCursor != null && _newPostCount == page.posts.length
+    final visibleCount = page.posts
+        .where((post) => !_removedIds.contains(post.id))
+        .length;
+    return page.nextCursor != null && _newPostCount == visibleCount
         ? '새 글 $_newPostCount개 이상'
         : '새 글 $_newPostCount개';
   }
@@ -401,13 +423,44 @@ class _FeedScreenState extends State<FeedScreen> {
   void _openDetail(Post post, {bool focusComment = false}) {
     // 피드의 재연결 안내가 상세로 넘어가 상세 오프라인 안내와 겹치지 않게 닫는다(#15).
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final repository = _repository!;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: RouteSettings(name: '/posts/${post.id}'),
-        builder: (_) =>
-            DetailScreen(postId: post.id, focusComment: focusComment),
+        builder: (_) => DetailScreen(
+          postId: post.id,
+          focusComment: focusComment,
+          onRemoved: () => _removePost(repository, post.id),
+        ),
       ),
     );
+  }
+
+  void _removePost(PostRepository repository, String id) {
+    if (!mounted || _repository != repository) return;
+    setState(() {
+      _removedIds.add(id);
+      _posts = _posts.where((post) => post.id != id).toList();
+      _unpagedPostIds.remove(id);
+      _highlightedPostCount = _countHighlightedPosts();
+    });
+  }
+
+  Future<void> _openMenu(Post post) async {
+    if (_menuOpen) return;
+    _menuOpen = true;
+    final repository = _repository!;
+    try {
+      final removed = await handlePostMenu(
+        context,
+        own: post.author.id == repository.currentUser.id,
+        postId: post.id,
+        deletePost: () => repository.deletePost(post.id),
+      );
+      if (removed) _removePost(repository, post.id);
+    } finally {
+      _menuOpen = false;
+    }
   }
 
   @override
@@ -497,7 +550,7 @@ class _FeedScreenState extends State<FeedScreen> {
     if (_loading && _posts.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_failed || _posts.isEmpty) {
+    if (_failed || (_posts.isEmpty && _nextCursor == null)) {
       return CustomScrollView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
@@ -551,11 +604,13 @@ class _FeedScreenState extends State<FeedScreen> {
             : index;
         final post = _posts[postIndex];
         final likes = _likes;
+        final liked = likes?.shown(post) ?? post;
         return PostCard(
           key: ValueKey(post.id),
-          post: likes?.shown(post) ?? post,
+          post: _comments?.shown(liked) ?? liked,
           now: now,
           highlighted: postIndex < _highlightedPostCount,
+          onMore: () => _openMenu(post),
           onOpen: () => _openDetail(post),
           onComments: () => _openDetail(post, focusComment: true),
           onLike: likes == null ? null : () => likes.toggle(post),

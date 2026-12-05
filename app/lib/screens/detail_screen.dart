@@ -7,11 +7,14 @@ import '../models/post.dart';
 import '../repository/offline_exception.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../viewmodels/comment_scope.dart';
+import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
 import '../viewmodels/like_view_model.dart';
 import '../widgets/comment_input.dart';
 import '../widgets/comment_tile.dart';
 import '../widgets/offline_banner.dart';
+import '../widgets/post_actions.dart';
 import '../widgets/post_card.dart';
 
 // 상세 화면이 한 번에 불러오는 글과 댓글 목록.
@@ -27,10 +30,12 @@ class DetailScreen extends StatefulWidget {
     super.key,
     required this.postId,
     this.focusComment = false,
+    this.onRemoved,
   });
 
   final String postId;
   final bool focusComment;
+  final VoidCallback? onRemoved;
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -43,6 +48,7 @@ class _DetailScreenState extends State<DetailScreen> {
   // 글·댓글을 불러오는 작업. 화면을 다시 그려도 새로 부르지 않게 한 번만 만든다.
   // 오프라인에서 다시 불러올 때만 새 작업으로 바꾼다.
   Future<_DetailData?>? _data;
+  bool _actionPending = false;
   Timer? _offlineRetry;
 
   // 다시 읽기가 겹치면 마지막으로 시작한 읽기의 결과만 상태에 반영한다.
@@ -63,6 +69,12 @@ class _DetailScreenState extends State<DetailScreen> {
   // #18 피드와 함께 쓰는 좋아요 뷰모델. 테스트처럼 위에 없으면 하트를 누를 수 없다.
   LikeViewModel? _likes;
 
+  // #20 세션의 댓글 등록 뷰모델. 테스트처럼 위에 없으면 댓글을 보낼 수 없다.
+  CommentViewModel? _commentViewModel;
+  StreamSubscription<CommentEvent>? _commentEvents;
+  // 떠 있는 실패 안내와 다시 보낼 내용. 늦게라도 등록되면 그 안내를 닫는다.
+  ({String body, Object notice})? _failure;
+
   @override
   void initState() {
     super.initState();
@@ -76,12 +88,26 @@ class _DetailScreenState extends State<DetailScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _likes = LikeScope.maybeOf(context);
+    final comments = CommentScope.maybeOf(context);
+    if (comments != _commentViewModel) {
+      _commentEvents?.cancel();
+      _commentViewModel = comments;
+      _commentEvents = comments?.events
+          .where((event) => event.postId == widget.postId)
+          .listen(_onCommentEvent);
+      // 나가 있던 사이의 결과는 받지 못하므로, 확정되지 않은 본문을 입력에 되살린다.
+      final unsent = comments?.unsentBodyOf(widget.postId);
+      if (unsent != null && _commentController.text.isEmpty) {
+        _commentController.text = unsent;
+      }
+    }
     // RepositoryScope.of는 initState에서 부를 수 없어서, 여기서 처음 한 번만 부른다.
     _data ??= _load(RepositoryScope.of(context));
   }
 
   @override
   void dispose() {
+    _commentEvents?.cancel();
     _offlineRetry?.cancel();
     _draftCheckCooldown?.cancel();
     _commentController.dispose();
@@ -201,7 +227,104 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   void _sendComment(String body) {
-    // TODO(#20): MP3에서 commentRepository로 등록하고, 성공하면 입력을 지운다.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _failure = null;
+    _commentViewModel?.submit(widget.postId, body);
+  }
+
+  // 다시 연 화면이나 늦게 온 결과도 받는다. 입력칸에 보낸 내용이 그대로 있을 때만
+  // 입력을 지우거나 실패를 안내한다. 고쳤거나 다시 연 화면의 입력은 그 결과와 상관없다.
+  void _onCommentEvent(CommentEvent event) {
+    if (!mounted) return;
+    final holdsBody = _commentController.text.trim() == event.body;
+    switch (event.result) {
+      case CommentResult.sent:
+        if (holdsBody) _commentController.clear();
+        if (_failure?.body == event.body) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        }
+        _syncCommentsWithCount();
+      case CommentResult.offline:
+        _reload();
+      case CommentResult.failed:
+        if (holdsBody) {
+          _showCommentFailure(
+            '댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.',
+            event.body,
+          );
+        }
+      case CommentResult.timedOut:
+        if (holdsBody) {
+          _showCommentFailure(
+            '응답이 늦어요. 입력한 내용은 그대로 있고, 요청한 댓글은 나중에 등록될 수 있어요.',
+            event.body,
+          );
+        }
+    }
+  }
+
+  // 다른 사용자의 댓글로 확정 개수가 목록보다 많으면 다시 읽는다.
+  void _syncCommentsWithCount() {
+    final viewModel = _commentViewModel;
+    final shown = _shown;
+    final read = shown?.comments;
+    if (viewModel == null || shown == null || read == null) return;
+    final count = viewModel.shown(shown.post).commentCount;
+    if (count > viewModel.commentsOf(widget.postId, read).length) _reload();
+  }
+
+  // Figma '댓글 등록 실패'. 다시 시도는 실패한 내용을 같은 요청 ID로 보낸다.
+  void _showCommentFailure(String message, String body) {
+    final notice = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        action: SnackBarAction(
+          label: '다시 시도',
+          onPressed: () => _retryComment(body),
+        ),
+      ),
+    );
+    _failure = (body: body, notice: notice);
+    notice.closed.then((_) {
+      if (identical(_failure?.notice, notice)) _failure = null;
+    });
+  }
+
+  // 입력을 고쳤으면 새 댓글이라 전송 버튼으로만 보낸다.
+  void _retryComment(String body) {
+    if (!mounted || _shown?.comments == null) return;
+    if (_commentController.text.trim() != body) return;
+    _sendComment(body);
+  }
+
+  void _leaveDeletedPost() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    widget.onRemoved?.call();
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _openMenu(Post post) async {
+    if (_actionPending) return;
+    _actionPending = true;
+    final repository = RepositoryScope.of(context).postRepository;
+    try {
+      final removed = await handlePostMenu(
+        context,
+        own: post.author.id == repository.currentUser.id,
+        postId: post.id,
+        deletePost: () => repository.deletePost(post.id),
+      );
+      if (removed) _leaveDeletedPost();
+    } finally {
+      _actionPending = false;
+    }
   }
 
   @override
@@ -233,7 +356,13 @@ class _DetailScreenState extends State<DetailScreen> {
           // 글과 댓글의 상대 시간을 같은 시각 기준으로 센다.
           final now = DateTime.now();
           final likes = _likes;
-          final comments = data.comments;
+          final commentViewModel = _commentViewModel;
+          final read = data.comments;
+          final comments = read == null
+              ? null
+              : commentViewModel?.commentsOf(widget.postId, read) ?? read;
+          final liked = likes?.shown(data.post) ?? data.post;
+          final post = commentViewModel?.shown(liked) ?? liked;
           return Column(
             children: [
               if (comments == null)
@@ -245,8 +374,9 @@ class _DetailScreenState extends State<DetailScreen> {
                 child: ListView(
                   children: [
                     PostCard(
-                      post: likes?.shown(data.post) ?? data.post,
+                      post: post,
                       now: now,
+                      onMore: () => _openMenu(data.post),
                       onComments: _focusCommentInput,
                       onLike: likes == null
                           ? null
@@ -256,7 +386,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                       child: Text(
                         // 오프라인이면 저장된 글의 댓글 수를 보여준다.
-                        '댓글 ${comments?.length ?? data.post.commentCount}',
+                        '댓글 ${comments?.length ?? post.commentCount}',
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
@@ -279,8 +409,9 @@ class _DetailScreenState extends State<DetailScreen> {
                 child: CommentInput(
                   controller: _commentController,
                   focusNode: _commentFocus,
-                  onSend: _sendComment,
+                  onSend: commentViewModel == null ? null : _sendComment,
                   enabled: comments != null,
+                  sending: commentViewModel?.sendingOn(widget.postId) ?? false,
                 ),
               ),
             ],

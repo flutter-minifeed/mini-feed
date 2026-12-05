@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -98,15 +99,19 @@ class FirestorePostRepository implements PostRepository {
   }) {
     return _firestore.runTransaction<List<Post>>((transaction) async {
       final posts = await Future.wait(refs.map((ref) => transaction.get(ref)));
-      final likes = await Future.wait(
-        refs.map((ref) => transaction.get(_myLike(ref))),
+      final likedByMe = await Future.wait(
+        posts.map(
+          (post) async =>
+              post.exists &&
+              (await transaction.get(_myLike(post.reference))).exists,
+        ),
       );
       return [
         for (var i = 0; i < refs.length; i++)
           if (posts[i].exists)
-            _toPost(posts[i], likedByMe: likes[i].exists)
+            _toPost(posts[i], likedByMe: likedByMe[i])
           else if (listed != null)
-            _toPost(listed[i], likedByMe: likes[i].exists),
+            _toPost(listed[i], likedByMe: likedByMe[i]),
       ];
     });
   }
@@ -115,7 +120,19 @@ class FirestorePostRepository implements PostRepository {
   // 없는 것으로 보이기 때문이다. 삭제된 글은 다음 새로고침에서 사라진다.
   Future<List<Post>> _readPageWithLikes(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) => _readWithLikes(_refsOf(docs), listed: docs);
+  ) async {
+    // 좋아요 읽기 규칙이 글마다 부모 문서를 확인하므로 한 요청의 규칙 조회 수를 제한한다.
+    const batchSize = 10;
+    final posts = <Post>[];
+    for (var start = 0; start < docs.length; start += batchSize) {
+      final batch = docs.sublist(
+        start,
+        math.min(start + batchSize, docs.length),
+      );
+      posts.addAll(await _readWithLikes(_refsOf(batch), listed: batch));
+    }
+    return posts;
+  }
 
   // 서버에 닿지 못할 때는 내 좋아요도 캐시에서 읽는다(#15).
   // 캐시에 없는 좋아요 문서는 누르지 않은 것으로 보고, 글 조회 자체는 실패시키지 않는다.
@@ -168,6 +185,41 @@ class FirestorePostRepository implements PostRepository {
     } on FirebaseException catch (error) {
       if (error.code != 'unavailable') rethrow;
       throw const OfflineException();
+    }
+  }
+
+  @override
+  Future<bool> deletePost(String id) async {
+    final post = _posts.doc(id);
+    final marker = _firestore.collection('deletedPosts').doc(id);
+    final bool deleted;
+    try {
+      deleted = await _firestore.runTransaction((transaction) async {
+        if (!(await transaction.get(post)).exists) return false;
+        transaction.delete(post);
+        transaction.set(marker, {'deletedAt': FieldValue.serverTimestamp()});
+        return true;
+      }, timeout: const Duration(seconds: 10));
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // 먼저 끝난 삭제로 작성자 문서가 사라지면 두 번째 커밋은 규칙에서 거부될 수 있다.
+      if (!(await post.get(_server)).exists) return false;
+      rethrow;
+    }
+    await _refreshDeletedPostCache(post);
+    return deleted;
+  }
+
+  Future<void> _refreshDeletedPostCache(
+    DocumentReference<Map<String, dynamic>> post,
+  ) async {
+    // 트랜잭션에서 지운 문서는 기기 캐시에 남을 수 있다. 서버의 부재 결과로 갱신한다.
+    try {
+      await post.get(_server).timeout(const Duration(seconds: 2));
+    } on FirebaseException {
+      // 후속 조회가 실패해도 이미 확정된 삭제 결과는 유지한다.
+    } on TimeoutException {
+      // 캐시 갱신 때문에 삭제 화면을 계속 붙잡지 않는다.
     }
   }
 

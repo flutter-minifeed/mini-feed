@@ -7,6 +7,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection, deleteDoc, disableNetwork, doc, enableNetwork, getDoc, getDocs, setDoc,
+  serverTimestamp, writeBatch,
 } from 'firebase/firestore';
 
 let env;
@@ -171,6 +172,27 @@ test('없는 글에는 신고할 수 없다', async () => {
   const request = setDoc(ref, data());
   // then
   await assertFails(request);
+});
+
+test('같은 요청에서 글 삭제와 신고를 함께 저장할 수 없다', async () => {
+  // given
+  const db = client(author);
+  const post = doc(db, 'posts/example');
+  const marker = doc(db, 'deletedPosts/example');
+  const batch = writeBatch(db);
+  batch.delete(post);
+  batch.set(marker, { deletedAt: serverTimestamp() });
+  batch.set(report(db, author), data());
+
+  // when
+  await assertFails(batch.commit());
+
+  // then
+  assert.equal((await getDoc(post)).exists(), true);
+  assert.deepEqual(await savedReports(), []);
+  await env.withSecurityRulesDisabled(async (context) => {
+    assert.equal((await getDoc(doc(context.firestore(), marker.path))).exists(), false);
+  });
 });
 
 test('부모 글이 삭제된 뒤 남은 신고는 변경할 수 없다', async () => {

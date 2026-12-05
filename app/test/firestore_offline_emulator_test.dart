@@ -48,6 +48,23 @@ void main() {
   // 실패한 테스트가 연결을 끊은 채로 남아 다음 테스트를 오염시키지 않게 한다.
   tearDown(() => reader.firestore.enableNetwork());
 
+  test('본인이 삭제한 글은 연결을 끊어도 피드 캐시에서 다시 나타나지 않는다', () async {
+    // given
+    final post = await reader.posts.addPost('오프라인 피드 삭제 검증 글');
+    final online = await reader.posts.getPostPage();
+    expect(online.posts.map((item) => item.id), contains(post.id));
+
+    // when
+    final deleted = await reader.posts.deletePost(post.id);
+    await reader.firestore.disableNetwork();
+    final offline = await reader.posts.getPostPage();
+
+    // then
+    expect(deleted, isTrue);
+    expect(offline.fromCache, isTrue);
+    expect(offline.posts.map((item) => item.id), isNot(contains(post.id)));
+  });
+
   test('연결을 끊으면 이미 읽은 첫 페이지를 캐시에서 같은 순서로 돌려준다', () async {
     // given
     final online = await reader.posts.getPostPage();
