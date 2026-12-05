@@ -1,6 +1,8 @@
 // This browser-only helper registers the FlutterFire versions in the app lockfile.
 // ignore_for_file: depend_on_referenced_packages
 
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_firestore_web/cloud_firestore_web.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,11 +12,16 @@ import 'package:firebase_core_web/firebase_core_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 
+import 'package:http/http.dart' as http;
 import 'package:minifeed/models/author.dart';
 import 'package:minifeed/service/auth/firebase_auth_service.dart';
 
 const _demoProject = 'demo-minifeed-repositories';
 const _host = '127.0.0.1';
+const _firestorePort = int.fromEnvironment(
+  'FIRESTORE_EMULATOR_PORT',
+  defaultValue: 8080,
+);
 
 void registerFirestoreEmulatorPlugins() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,10 +51,7 @@ openFirestoreEmulatorClient(String name, {bool persistent = false}) async {
   );
   final firestore = FirebaseFirestore.instanceFor(app: app);
   if (persistent) firestore.settings = const Settings(persistenceEnabled: true);
-  firestore.useFirestoreEmulator(
-    _host,
-    const int.fromEnvironment('FIRESTORE_EMULATOR_PORT', defaultValue: 8080),
-  );
+  firestore.useFirestoreEmulator(_host, _firestorePort);
   return (auth: auth, firestore: firestore);
 }
 
@@ -61,4 +65,32 @@ Future<Author> signInToFirestoreEmulator(
     initialize: () async {},
   ).signIn();
   return profile.author;
+}
+
+/// Authenticated app clients cannot read reports. Inspect the emulator via its
+/// local REST endpoint, using its test-only admin token.
+Future<Map<String, Object?>> readFirestoreEmulatorCollection(
+  String path,
+) async {
+  final url = Uri(
+    scheme: 'http',
+    host: _host,
+    port: _firestorePort,
+    path: '/v1/projects/$_demoProject/databases/(default)/documents/$path',
+  );
+  final response = await http.get(
+    url,
+    headers: const {'Authorization': 'Bearer owner'},
+  );
+  if (response.statusCode != 200) {
+    throw StateError(
+      'Firestore emulator read failed (${response.statusCode}): ${response.body}',
+    );
+  }
+  final data = jsonDecode(response.body) as Map<String, dynamic>;
+  final documents = data['documents'] as List<dynamic>? ?? [];
+  return {
+    for (final document in documents.cast<Map<String, dynamic>>())
+      (document['name'] as String).split('/').last: document['fields'],
+  };
 }
