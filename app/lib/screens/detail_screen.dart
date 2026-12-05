@@ -318,6 +318,7 @@ class _DetailScreenState extends State<DetailScreen> {
       final removed = await handlePostMenu(
         context,
         own: post.author.id == repository.currentUser.id,
+        postId: post.id,
         deletePost: () => repository.deletePost(post.id),
       );
       if (removed) _leaveDeletedPost();

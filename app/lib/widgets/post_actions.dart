@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../repository/repository_scope.dart';
+import 'report_sheet.dart';
+
 enum PostAction { delete, report }
 
 Future<PostAction?> showPostMenu(BuildContext context, {required bool own}) {
@@ -29,19 +32,16 @@ Future<PostAction?> showPostMenu(BuildContext context, {required bool own}) {
 Future<bool> handlePostMenu(
   BuildContext context, {
   required bool own,
+  required String postId,
   required Future<bool> Function() deletePost,
 }) async {
   final action = await showPostMenu(context, own: own);
   if (!context.mounted || action == null) return false;
   if (action == PostAction.report) {
-    // 신고 사유 선택·접수는 신고 기능에서 연결한다.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('신고 기능을 준비 중이에요.'),
-        behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.fromLTRB(16, 0, 16, 72),
-      ),
-    );
+    final repository = RepositoryScope.of(context).reportRepository;
+    if (repository != null) {
+      await showReportSheet(context, postId: postId, repository: repository);
+    }
     return false;
   }
   final deleted = await showDialog<bool>(

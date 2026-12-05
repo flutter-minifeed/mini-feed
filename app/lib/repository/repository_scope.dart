@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'comment/comment_repository.dart';
 import 'post/post_repository.dart';
+import 'report/report_repository.dart';
 
 /// 앱 전체가 저장소 객체 하나씩을 함께 쓰게 하는 통로.
 ///
@@ -12,6 +13,7 @@ class RepositoryScope extends InheritedWidget {
     super.key,
     required this.postRepository,
     required this.commentRepository,
+    this.reportRepository,
     required super.child,
   });
 
@@ -20,6 +22,9 @@ class RepositoryScope extends InheritedWidget {
 
   /// 상세 화면이 쓰는 댓글 저장소.
   final CommentRepository commentRepository;
+
+  /// 피드·상세의 신고 시트가 쓰는 저장소.
+  final ReportRepository? reportRepository;
 
   /// 위젯 트리 위쪽에서 가장 가까운 RepositoryScope를 찾는다.
   ///
@@ -34,6 +39,7 @@ class RepositoryScope extends InheritedWidget {
   @override
   bool updateShouldNotify(RepositoryScope oldWidget) {
     return postRepository != oldWidget.postRepository ||
-        commentRepository != oldWidget.commentRepository;
+        commentRepository != oldWidget.commentRepository ||
+        reportRepository != oldWidget.reportRepository;
   }
 }

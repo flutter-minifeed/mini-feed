@@ -454,6 +454,7 @@ class _FeedScreenState extends State<FeedScreen> {
       final removed = await handlePostMenu(
         context,
         own: post.author.id == repository.currentUser.id,
+        postId: post.id,
         deletePost: () => repository.deletePost(post.id),
       );
       if (removed) _removePost(repository, post.id);
