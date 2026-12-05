@@ -326,10 +326,6 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  void _sendComment(String body) {
-    // TODO(#20): MP3에서 commentRepository로 등록하고, 성공하면 입력을 지운다.
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
