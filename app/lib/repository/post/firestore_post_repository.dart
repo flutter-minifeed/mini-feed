@@ -192,8 +192,9 @@ class FirestorePostRepository implements PostRepository {
   Future<bool> deletePost(String id) async {
     final post = _posts.doc(id);
     final marker = _firestore.collection('deletedPosts').doc(id);
+    final bool deleted;
     try {
-      return await _firestore.runTransaction((transaction) async {
+      deleted = await _firestore.runTransaction((transaction) async {
         if (!(await transaction.get(post)).exists) return false;
         transaction.delete(post);
         transaction.set(marker, {'deletedAt': FieldValue.serverTimestamp()});
@@ -204,6 +205,21 @@ class FirestorePostRepository implements PostRepository {
       // 먼저 끝난 삭제로 작성자 문서가 사라지면 두 번째 커밋은 규칙에서 거부될 수 있다.
       if (!(await post.get(_server)).exists) return false;
       rethrow;
+    }
+    await _refreshDeletedPostCache(post);
+    return deleted;
+  }
+
+  Future<void> _refreshDeletedPostCache(
+    DocumentReference<Map<String, dynamic>> post,
+  ) async {
+    // 트랜잭션에서 지운 문서는 기기 캐시에 남을 수 있다. 서버의 부재 결과로 갱신한다.
+    try {
+      await post.get(_server).timeout(const Duration(seconds: 2));
+    } on FirebaseException {
+      // 후속 조회가 실패해도 이미 확정된 삭제 결과는 유지한다.
+    } on TimeoutException {
+      // 캐시 갱신 때문에 삭제 화면을 계속 붙잡지 않는다.
     }
   }
 
