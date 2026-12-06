@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'repository/comment/firestore_comment_repository.dart';
 import 'repository/like/firestore_like_repository.dart';
 import 'repository/post/firestore_post_repository.dart';
+import 'repository/report/firestore_report_repository.dart';
 import 'repository/repository_scope.dart';
 import 'screens/feed_screen.dart';
 import 'screens/session_gate.dart';
@@ -49,6 +51,10 @@ Future<void> main() async {
         return RepositoryScope(
           postRepository: postRepository,
           commentRepository: commentRepository,
+          reportRepository: FirestoreReportRepository(
+            firestore: firestore,
+            auth: FirebaseAuth.instance,
+          ),
           child: LikeScope(
             viewModel: likeViewModel,
             child: CommentScope(
