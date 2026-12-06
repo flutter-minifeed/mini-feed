@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -61,7 +63,7 @@ class _ReportSheetState extends State<_ReportSheet> {
     _viewModel = ReportViewModel(
       repository: widget.repository,
       postId: widget.postId,
-    );
+    )..addListener(_closeAfterSave);
   }
 
   void _selectReason(ReportReason? value) {
@@ -72,19 +74,24 @@ class _ReportSheetState extends State<_ReportSheet> {
     setState(() => _reason = value);
   }
 
-  Future<void> _submit() async {
+  void _submit() {
     final reason = _reason;
     if (reason == null) return;
 
     final text = _detail.text.trim();
     _detailFocus.unfocus();
-    final result = await _viewModel.submit(
-      reason,
-      detail: reason == ReportReason.other && text.isNotEmpty ? text : null,
+    unawaited(
+      _viewModel.submit(
+        reason,
+        detail: reason == ReportReason.other && text.isNotEmpty ? text : null,
+      ),
     );
-    if (mounted &&
-        ModalRoute.isCurrentOf(context) == true &&
-        result == ReportStatus.succeeded) {
+  }
+
+  void _closeAfterSave() {
+    if (_viewModel.status == ReportStatus.succeeded &&
+        mounted &&
+        ModalRoute.isCurrentOf(context) == true) {
       Navigator.pop(context, true);
     }
   }

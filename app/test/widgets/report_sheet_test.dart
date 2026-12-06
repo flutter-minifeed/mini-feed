@@ -199,4 +199,66 @@ void main() {
     expect(find.text('신고가 접수됐어요'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('시간 초과 뒤 같은 시트가 열려 있으면 늦은 저장도 접수 안내를 띄운다', (tester) async {
+    // given
+    final reports = _Reports();
+    await _openSheet(tester, reports);
+    await _select(tester, '기타');
+    await tester.enterText(_input, '반복 광고예요');
+    await _submit(tester);
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('다시 시도'), findsOneWidget);
+    expect(find.text('신고가 접수됐어요'), findsNothing);
+    expect(tester.widget<TextField>(_input).controller!.text, '반복 광고예요');
+
+    // when
+    reports.pending.single.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('신고가 접수됐어요'), findsOneWidget);
+    expect(find.text('다시 시도'), findsNothing);
+    expect(reports.requests, hasLength(1));
+  });
+
+  testWidgets('재시도 중 첫 성공이 늦게 와도 새 요청의 응답을 기다린다', (tester) async {
+    // given
+    final reports = _Reports();
+    await _openSheet(tester, reports);
+    await _select(tester, '스팸 · 도배');
+    await _submit(tester);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.tap(find.text('다시 시도'));
+    await tester.pump();
+
+    // when
+    reports.pending.first.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(reports.requests, hasLength(2));
+    expect(find.text('신고하는 중…'), findsOneWidget);
+    expect(find.text('신고가 접수됐어요'), findsNothing);
+  });
+
+  testWidgets('시간 초과 뒤 시트를 닫으면 늦은 성공 안내를 띄우지 않는다', (tester) async {
+    // given
+    final reports = _Reports();
+    await _openSheet(tester, reports);
+    await _select(tester, '스팸 · 도배');
+    await _submit(tester);
+    await tester.pump(const Duration(seconds: 10));
+    Navigator.of(tester.element(find.text('다시 시도'))).pop();
+    await tester.pumpAndSettle();
+
+    // when
+    reports.pending.single.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('이 글 신고하기'), findsOneWidget);
+    expect(find.text('신고가 접수됐어요'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

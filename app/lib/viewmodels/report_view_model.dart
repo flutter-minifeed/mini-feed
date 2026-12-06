@@ -16,21 +16,22 @@ class ReportViewModel extends ChangeNotifier {
   final String _postId;
   ReportStatus _status = ReportStatus.idle;
   Timer? _timer;
-  Completer<ReportStatus?>? _pending;
+  Completer<ReportStatus?>? _latestAttempt;
 
   ReportStatus get status => _status;
 
   Future<ReportStatus?> submit(ReportReason reason, {String? detail}) {
-    if (_pending != null || _status == ReportStatus.succeeded) {
+    if (_status == ReportStatus.sending || _status == ReportStatus.succeeded) {
       return Future.value();
     }
 
     final attempt = Completer<ReportStatus?>();
-    _pending = attempt;
-    _timer = Timer(
-      _reportTimeout,
-      () => _finish(attempt, ReportStatus.timedOut),
-    );
+    _latestAttempt = attempt;
+    _timer = Timer(_reportTimeout, () {
+      // Firestore may still acknowledge this write after the UI stops waiting.
+      attempt.complete(ReportStatus.timedOut);
+      _setStatus(ReportStatus.timedOut);
+    });
     _setStatus(ReportStatus.sending);
 
     Future.sync(
@@ -57,19 +58,24 @@ class ReportViewModel extends ChangeNotifier {
   }
 
   void _finish(Completer<ReportStatus?> attempt, ReportStatus status) {
-    if (_pending != attempt) return;
+    if (_latestAttempt != attempt) return;
 
     _timer?.cancel();
-    _pending = null;
-    attempt.complete(status);
+    _latestAttempt = null;
+    if (!attempt.isCompleted) {
+      attempt.complete(status);
+    } else if (status != ReportStatus.succeeded) {
+      return;
+    }
     _setStatus(status);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _pending?.complete();
-    _pending = null;
+    final attempt = _latestAttempt;
+    _latestAttempt = null;
+    if (attempt != null && !attempt.isCompleted) attempt.complete();
     super.dispose();
   }
 }
