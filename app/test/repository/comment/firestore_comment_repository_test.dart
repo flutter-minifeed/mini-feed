@@ -19,6 +19,9 @@ class _Collection extends Mock
 class _PostRef extends Mock
     implements DocumentReference<Map<String, dynamic>> {}
 
+class _PostSnapshot extends Mock
+    implements DocumentSnapshot<Map<String, dynamic>> {}
+
 class _Query extends Mock implements Query<Map<String, dynamic>> {}
 
 // FirestoreCommentRepository의 트랜잭션 결과 타입과 같은 기록 타입.
@@ -30,6 +33,7 @@ const _me = Author(id: 'u', nickName: '테스트 펭귄', colorIndex: 1);
 void main() {
   late _Firestore firestore;
   late _PostRef post;
+  late _PostRef comment;
   late _Query ordered;
   late FirestoreCommentRepository repository;
 
@@ -46,13 +50,14 @@ void main() {
     final comments = _Collection();
     final byTime = _Query();
     post = _PostRef();
+    comment = _PostRef();
     ordered = _Query();
     when(() => firestore.collection('posts')).thenReturn(posts);
     when(() => posts.doc('test-post')).thenReturn(post);
     when(() => post.collection('comments')).thenReturn(comments);
     when(() => comments.orderBy('createdAt')).thenReturn(byTime);
     when(() => byTime.orderBy(any())).thenReturn(ordered);
-    when(() => comments.doc('request-1')).thenReturn(_PostRef());
+    when(() => comments.doc('request-1')).thenReturn(comment);
     repository = FirestoreCommentRepository(firestore: firestore);
   });
 
@@ -139,11 +144,28 @@ void main() {
       plugin: 'cloud_firestore',
       code: 'permission-denied',
     );
-    when(
-      () => firestore.runTransaction<_SaveResult?>(any()),
-    ).thenAnswer((_) async => throw error);
+    when(() => firestore.runTransaction<_SaveResult?>(any()))
+        .thenAnswer((_) async => throw error);
 
     // when, then
     await expectLater(addComment(), throwsA(same(error)));
+  });
+
+  test('댓글 저장 이후 글이 삭제되면 댓글 재조회 대신 글 부재를 알린다', () async {
+    // given
+    final deletedPost = _PostSnapshot();
+    when(() => firestore.runTransaction<_SaveResult?>(any()))
+        .thenAnswer((_) async => (created: true, count: 1));
+    when(() => comment.get(_server)).thenThrow(
+      FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+    );
+    when(() => post.get(_server)).thenAnswer((_) async => deletedPost);
+    when(() => deletedPost.exists).thenReturn(false);
+
+    // when
+    final result = await addComment();
+
+    // then
+    expect(result, isNull);
   });
 }

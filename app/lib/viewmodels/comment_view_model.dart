@@ -13,7 +13,7 @@ import '../repository/offline_exception.dart';
 const _sendTimeout = Duration(seconds: 10);
 
 /// 댓글 등록 결과. 10초가 지난 뒤 늦게 온 저장·연결 없음도 알린다.
-enum CommentResult { sent, failed, timedOut, offline }
+enum CommentResult { sent, failed, timedOut, offline, deleted }
 
 typedef CommentEvent = ({String postId, String body, CommentResult result});
 
@@ -126,9 +126,9 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
       _fail(postId, attempt, CommentResult.failed);
       return;
     }
-    // 글이 없으면 저장하지 못한 것이다. 삭제된 글 안내는 #21에서 다룬다.
+    // 저장소는 글이 없으면 null을 돌려준다. 다른 기기에서 삭제된 글이다.
     if (added == null) {
-      _fail(postId, attempt, CommentResult.failed);
+      _fail(postId, attempt, CommentResult.deleted);
     } else {
       _confirm(postId, attempt, added);
     }
@@ -159,8 +159,10 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     if (_disposed) return;
     if (_confirmedRequestIds.contains(attempt.request.requestId)) return;
     final latest = _latest[postId]?.number == attempt.number;
-    // 더 새 시도가 안내를 정한다. 연결 없음만은 늦게 알아도 알려 상세가 입력을 막게 한다.
-    if (!latest && result != CommentResult.offline) return;
+    // 더 새 시도가 안내를 정한다. 연결 없음·글 삭제는 늦게 알아도 알려 상세가 따르게 한다.
+    final always =
+        result == CommentResult.offline || result == CommentResult.deleted;
+    if (!latest && !always) return;
     final wasSending = latest && _settle(postId);
     // 응답 없음은 시한이 지날 때 이미 알렸다.
     if (result == CommentResult.timedOut && !wasSending) return;
