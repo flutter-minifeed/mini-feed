@@ -68,4 +68,21 @@ void main() {
     expect(await result, isNull);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('새 요청이 없으면 시간 초과 뒤 확인된 삭제도 화면에 알린다', (tester) async {
+    // given
+    final reports = _PendingReports();
+    final viewModel = ReportViewModel(repository: reports, postId: 'post-a');
+    addTearDown(viewModel.dispose);
+    final result = viewModel.submit(ReportReason.spam);
+    await tester.pump(const Duration(seconds: 10));
+    expect(await result, ReportStatus.timedOut);
+
+    // when
+    reports.requests.single.completeError(const ReportPostDeletedException());
+    await tester.pump();
+
+    // then
+    expect(viewModel.status, ReportStatus.postDeleted);
+  });
 }
