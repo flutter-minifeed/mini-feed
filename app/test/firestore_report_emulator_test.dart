@@ -6,7 +6,9 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minifeed/models/report_reason.dart';
+import 'package:minifeed/repository/post/firestore_post_repository.dart';
 import 'package:minifeed/repository/report/firestore_report_repository.dart';
+import 'package:minifeed/repository/report/report_repository.dart';
 import 'package:minifeed/viewmodels/report_view_model.dart';
 
 import 'helpers/firestore_emulator.dart';
@@ -16,6 +18,67 @@ const _reportsPath = 'posts/$_post/reports';
 
 void main() {
   registerFirestoreEmulatorPlugins();
+
+  test('다른 사용자가 삭제한 글에 대한 신고는 삭제된 글로 처리한다', () async {
+    // given
+    final writer = await openFirestoreEmulatorClient('issue101-writer');
+    final author = await signInToFirestoreEmulator(
+      writer.auth,
+      writer.firestore,
+    );
+    final posts = FirestorePostRepository(
+      firestore: writer.firestore,
+      currentUser: author,
+    );
+    final post = await posts.addPost('삭제된 글 신고 검증');
+    final reader = await openFirestoreEmulatorClient('issue101-reader');
+    await signInToFirestoreEmulator(reader.auth, reader.firestore);
+    final reports = FirestoreReportRepository(
+      firestore: reader.firestore,
+      auth: reader.auth,
+    );
+    expect(await posts.deletePost(post.id), isTrue);
+
+    // when and then
+    await expectLater(
+      reports.submitReport(post.id, reason: ReportReason.spam),
+      throwsA(isA<ReportPostDeletedException>()),
+    );
+    expect(
+      await readFirestoreEmulatorCollection('posts/${post.id}/reports'),
+      isEmpty,
+    );
+  });
+
+  test('존재하는 본인 글의 신고 거부는 삭제된 글로 처리하지 않는다', () async {
+    // given
+    final client = await openFirestoreEmulatorClient('issue101-own-post');
+    final author = await signInToFirestoreEmulator(
+      client.auth,
+      client.firestore,
+    );
+    final posts = FirestorePostRepository(
+      firestore: client.firestore,
+      currentUser: author,
+    );
+    final post = await posts.addPost('본인 글 신고 거부 검증');
+    final reports = FirestoreReportRepository(
+      firestore: client.firestore,
+      auth: client.auth,
+    );
+
+    // when and then
+    await expectLater(
+      reports.submitReport(post.id, reason: ReportReason.spam),
+      throwsA(
+        isA<FirebaseException>().having(
+          (error) => error.code,
+          'code',
+          'permission-denied',
+        ),
+      ),
+    );
+  });
 
   test('최초 신고를 저장하고 재신고로 같은 문서 한 건을 갱신한다', () async {
     // given

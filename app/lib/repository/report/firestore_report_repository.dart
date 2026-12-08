@@ -19,11 +19,18 @@ class FirestoreReportRepository implements ReportRepository {
     final user = _auth.currentUser;
     if (user == null) throw StateError('신고하려면 로그인해야 합니다.');
 
-    await _firestore
-        .collection('posts')
-        .doc(postId)
-        .collection('reports')
-        .doc(user.uid)
-        .set({'reason': reason.code, 'detail': detail});
+    final post = _firestore.collection('posts').doc(postId);
+    try {
+      await post.collection('reports').doc(user.uid).set({
+        'reason': reason.code,
+        'detail': detail,
+      });
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied' &&
+          !(await post.get(const GetOptions(source: Source.server))).exists) {
+        throw const ReportPostDeletedException();
+      }
+      rethrow;
+    }
   }
 }

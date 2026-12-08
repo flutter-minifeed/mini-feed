@@ -58,6 +58,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DetailScreen), findsOneWidget);
   });
+
+  for (final fromDetail in [false, true]) {
+    final screen = fromDetail ? '상세' : '피드';
+    testWidgets('$screen에서 삭제된 글을 신고하면 삭제 안내 후 피드에서 글을 제거한다', (tester) async {
+      // given
+      (await _openFeed(tester)).failure = const ReportPostDeletedException();
+      if (fromDetail) {
+        await tester.tap(find.text(_postBody));
+        await tester.pumpAndSettle();
+      }
+      await _openReportSheet(tester);
+      await tester.tap(find.text(ReportReason.spam.label));
+      await tester.pump();
+
+      // when
+      await tester.tap(find.widgetWithText(FilledButton, '신고하기'));
+      await tester.pumpAndSettle();
+
+      // then
+      expect(find.text('삭제된 글이에요'), findsOneWidget);
+      expect(find.text('다시 시도'), findsNothing);
+      await tester.tap(find.text('확인'));
+      await tester.pumpAndSettle();
+      expect(find.text('미니피드'), findsOneWidget);
+      expect(find.byType(DetailScreen), findsNothing);
+      expect(find.text(_postBody), findsNothing);
+    });
+  }
 }
 
 Future<_RecordingReportRepository> _openFeed(WidgetTester tester) async {
@@ -99,6 +127,7 @@ Future<void> _openReportSheet(WidgetTester tester) async {
 
 class _RecordingReportRepository implements ReportRepository {
   final sent = <({String postId, ReportReason reason})>[];
+  Object? failure;
 
   @override
   Future<void> submitReport(
@@ -107,5 +136,7 @@ class _RecordingReportRepository implements ReportRepository {
     String? detail,
   }) async {
     sent.add((postId: postId, reason: reason));
+    final error = failure;
+    if (error != null) throw error;
   }
 }

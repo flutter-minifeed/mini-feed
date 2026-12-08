@@ -7,7 +7,7 @@ import '../repository/report/report_repository.dart';
 
 const _reportTimeout = Duration(seconds: 10);
 
-enum ReportStatus { idle, sending, succeeded, failed, timedOut }
+enum ReportStatus { idle, sending, succeeded, failed, timedOut, postDeleted }
 
 class ReportViewModel extends ChangeNotifier {
   ReportViewModel({required this._repository, required this._postId});
@@ -21,7 +21,9 @@ class ReportViewModel extends ChangeNotifier {
   ReportStatus get status => _status;
 
   Future<ReportStatus?> submit(ReportReason reason, {String? detail}) {
-    if (_status == ReportStatus.sending || _status == ReportStatus.succeeded) {
+    if (_status == ReportStatus.sending ||
+        _status == ReportStatus.succeeded ||
+        _status == ReportStatus.postDeleted) {
       return Future.value();
     }
 
@@ -38,10 +40,11 @@ class ReportViewModel extends ChangeNotifier {
       () => _repository.submitReport(_postId, reason: reason, detail: detail),
     ).then(
       (_) => _finish(attempt, ReportStatus.succeeded),
-      onError: (Object error, StackTrace _) => _finish(
-        attempt,
-        error is TimeoutException ? ReportStatus.timedOut : ReportStatus.failed,
-      ),
+      onError: (Object error, StackTrace _) => _finish(attempt, switch (error) {
+        TimeoutException() => ReportStatus.timedOut,
+        ReportPostDeletedException() => ReportStatus.postDeleted,
+        _ => ReportStatus.failed,
+      }),
     );
     return attempt.future;
   }
@@ -64,7 +67,8 @@ class ReportViewModel extends ChangeNotifier {
     _latestAttempt = null;
     if (!attempt.isCompleted) {
       attempt.complete(status);
-    } else if (status != ReportStatus.succeeded) {
+    } else if (status != ReportStatus.succeeded &&
+        status != ReportStatus.postDeleted) {
       return;
     }
     _setStatus(status);
