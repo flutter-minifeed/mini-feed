@@ -8,6 +8,7 @@ import '../models/comment.dart';
 import '../models/post.dart';
 import '../repository/comment/comment_repository.dart';
 import '../repository/offline_exception.dart';
+import '../utils/app_logger.dart';
 
 // 글쓰기(#14)와 같이 10초 안에 답이 없으면 응답이 없는 것으로 본다.
 const _sendTimeout = Duration(seconds: 10);
@@ -98,6 +99,7 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     final request = _requestFor(postId, body);
     final attempt = (number: ++_attempts, request: request);
     _latest[postId] = attempt;
+    appLogger.d('comment.send start');
     _timers[postId] = Timer(_sendTimeout, () {
       _timers.remove(postId);
       _emit(postId, body, CommentResult.timedOut);
@@ -122,8 +124,8 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     } on TimeoutException {
       _fail(postId, attempt, CommentResult.timedOut);
       return;
-    } catch (_) {
-      _fail(postId, attempt, CommentResult.failed);
+    } catch (error) {
+      _fail(postId, attempt, CommentResult.failed, error: error);
       return;
     }
     // 저장소는 글이 없으면 null을 돌려준다. 다른 기기에서 삭제된 글이다.
@@ -155,7 +157,12 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     _emit(postId, attempt.request.body, CommentResult.sent);
   }
 
-  void _fail(String postId, _Attempt attempt, CommentResult result) {
+  void _fail(
+    String postId,
+    _Attempt attempt,
+    CommentResult result, {
+    Object? error,
+  }) {
     if (_disposed) return;
     if (_confirmedRequestIds.contains(attempt.request.requestId)) return;
     final latest = _latest[postId]?.number == attempt.number;
@@ -166,7 +173,7 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     final wasSending = latest && _settle(postId);
     // 응답 없음은 시한이 지날 때 이미 알렸다.
     if (result == CommentResult.timedOut && !wasSending) return;
-    _emit(postId, attempt.request.body, result);
+    _emit(postId, attempt.request.body, result, error: error);
   }
 
   // 시한이 지나 이미 끝났으면 false다.
@@ -176,7 +183,23 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     return timer != null;
   }
 
-  void _emit(String postId, String body, CommentResult result) {
+  void _emit(
+    String postId,
+    String body,
+    CommentResult result, {
+    Object? error,
+  }) {
+    final message = 'comment.send result=${result.name}';
+    switch (result) {
+      case CommentResult.sent:
+        appLogger.i(message);
+      case CommentResult.failed:
+        logAppFailure('comment.send', error);
+      case CommentResult.timedOut ||
+          CommentResult.offline ||
+          CommentResult.deleted:
+        appLogger.w(message);
+    }
     _events.add((postId: postId, body: body, result: result));
     notifyListeners();
   }

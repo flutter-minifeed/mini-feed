@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/post.dart';
 import '../repository/like/like_repository.dart';
 import '../repository/offline_exception.dart';
+import '../utils/app_logger.dart';
 
 // #15 오프라인 화면이 연결을 다시 확인하는 간격과 같다.
 const _resendInterval = Duration(seconds: 10);
@@ -192,6 +193,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
 
   Future<void> _send(Post post, {required bool liked}) async {
     _failed.remove(post.id);
+    appLogger.d('like.send start desired=$liked');
     _sending[post.id] = _stateWithLike(_lastKnownState(post), liked: liked);
     notifyListeners();
 
@@ -199,12 +201,13 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     try {
       result = await _repository.setLike(post.id, liked: liked);
     } on OfflineException {
-      _waitForConnection(post, liked: liked);
+      _waitForConnection(post, liked: liked, cause: 'offline');
       return;
     } on TimeoutException {
-      _waitForConnection(post, liked: liked);
+      _waitForConnection(post, liked: liked, cause: 'timeout');
       return;
-    } catch (_) {
+    } catch (error) {
+      if (!_disposed) logAppFailure('like.send', error);
       _finish(
         post,
         failure: (post: post, liked: liked, reason: LikeFailure.rejected),
@@ -222,8 +225,13 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   }
 
   // 저장됐는지 모르므로 되돌리지 않는다.
-  void _waitForConnection(Post original, {required bool liked}) {
+  void _waitForConnection(
+    Post original, {
+    required bool liked,
+    required String cause,
+  }) {
     if (_disposed) return;
+    appLogger.w('like.send result=waiting cause=$cause');
     _waiting[original.id] = (post: original, liked: liked);
     _finish(original);
     _scheduleResend();
@@ -246,6 +254,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   // 다시 보내도 개수는 한 번만 바뀐다.
   Future<void> _resend(String postId) async {
     final sent = _waiting[postId]!;
+    appLogger.d('like.resend start desired=${sent.liked}');
     _failed.remove(postId);
     final LikeState? result;
     try {
@@ -256,7 +265,8 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     } on TimeoutException {
       _keepWaiting(postId);
       return;
-    } catch (_) {
+    } catch (error) {
+      if (!_disposed) logAppFailure('like.resend', error);
       _finishResend(postId, sent, reason: LikeFailure.rejected);
       return;
     }
@@ -309,11 +319,17 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   void _finish(Post post, {LikeState? confirmed, LikeFailureEvent? failure}) {
     if (_disposed) return;
     if (confirmed != null) {
+      appLogger.i(
+        'like.send result=confirmed liked=${confirmed.liked} count=${confirmed.likeCount}',
+      );
       _known[post.id] = (state: confirmed, version: ++_clock);
     }
     _sending.remove(post.id);
     notifyListeners();
     if (failure != null) {
+      if (failure.reason == LikeFailure.deleted) {
+        appLogger.w('like.send result=deleted');
+      }
       _failed[post.id] = failure;
       _failures.add(failure);
     }

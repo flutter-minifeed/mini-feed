@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/report_reason.dart';
 import '../repository/report/report_repository.dart';
+import '../utils/app_logger.dart';
 
 const _reportTimeout = Duration(seconds: 10);
 
@@ -27,8 +28,10 @@ class ReportViewModel extends ChangeNotifier {
 
     final attempt = Completer<ReportStatus?>();
     _latestAttempt = attempt;
+    appLogger.d('report.send start');
     _timer = Timer(_reportTimeout, () {
       // Firestore may still acknowledge this write after the UI stops waiting.
+      appLogger.w('report.send result=timedOut');
       attempt.complete(ReportStatus.timedOut);
       _setStatus(ReportStatus.timedOut);
     });
@@ -41,6 +44,7 @@ class ReportViewModel extends ChangeNotifier {
       onError: (Object error, StackTrace _) => _finish(
         attempt,
         error is TimeoutException ? ReportStatus.timedOut : ReportStatus.failed,
+        error: error,
       ),
     );
     return attempt.future;
@@ -57,7 +61,11 @@ class ReportViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _finish(Completer<ReportStatus?> attempt, ReportStatus status) {
+  void _finish(
+    Completer<ReportStatus?> attempt,
+    ReportStatus status, {
+    Object? error,
+  }) {
     if (_latestAttempt != attempt) return;
 
     _timer?.cancel();
@@ -66,6 +74,11 @@ class ReportViewModel extends ChangeNotifier {
       attempt.complete(status);
     } else if (status != ReportStatus.succeeded) {
       return;
+    }
+    if (status == ReportStatus.succeeded) {
+      appLogger.i('report.send result=succeeded');
+    } else {
+      logAppFailure('report.send', error);
     }
     _setStatus(status);
   }
