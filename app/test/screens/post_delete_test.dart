@@ -6,7 +6,9 @@ import 'package:minifeed/main.dart';
 import 'package:minifeed/models/author.dart';
 import 'package:minifeed/models/comment.dart';
 import 'package:minifeed/models/post.dart';
+import 'package:minifeed/models/report_reason.dart';
 import 'package:minifeed/repository/comment/comment_repository.dart';
+import 'package:minifeed/repository/report/report_repository.dart';
 import 'package:minifeed/repository/repository_scope.dart';
 import 'package:minifeed/screens/detail_screen.dart';
 import 'package:minifeed/viewmodels/comment_scope.dart';
@@ -160,6 +162,7 @@ void main() {
     expect(find.byType(DetailScreen), findsNothing);
     expect(find.text('글 0'), findsNothing);
   });
+
   testWidgets('댓글 응답을 기다리는 동안 더보기를 열어 둔 사이 글이 삭제되면 메뉴를 닫을 때 안내 후 피드로 복귀한다', (tester) async {
     // given
     final repo = _DeleteRepository();
@@ -170,12 +173,7 @@ void main() {
       posts: repo,
       commentRepository: comments,
     );
-    await tester.tap(find.text('글 0'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '댓글');
-    await tester.pump();
-    await tester.tap(find.byTooltip('댓글 보내기'));
-    await tester.pump();
+    await _sendHeldComment(tester);
     await tester.tap(find.byTooltip('더보기'));
     await tester.pumpAndSettle();
     expect(find.text('이 글 신고하기'), findsOneWidget);
@@ -208,12 +206,7 @@ void main() {
       posts: repo,
       commentRepository: comments,
     );
-    await tester.tap(find.text('글 0'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '댓글');
-    await tester.pump();
-    await tester.tap(find.byTooltip('댓글 보내기'));
-    await tester.pump();
+    await _sendHeldComment(tester);
     await tester.tap(find.byTooltip('더보기'));
     await tester.pumpAndSettle();
 
@@ -228,6 +221,90 @@ void main() {
     expect(find.byType(DetailScreen), findsOneWidget);
     expect(find.text('댓글 1'), findsOneWidget);
   });
+
+  testWidgets('댓글 응답을 기다리며 연 신고 창을 글 삭제 뒤 닫으면 안내 후 피드로 복귀한다', (tester) async {
+    // given
+    final repo = _DeleteRepository();
+    final comments = _HeldComments(repo);
+    await _openFeed(
+      tester,
+      own: false,
+      posts: repo,
+      commentRepository: comments,
+      reportRepository: _PostAwareReports(repo),
+    );
+    await _sendHeldComment(tester);
+    await _openReportSheet(tester);
+
+    // when
+    repo.posts.clear();
+    comments.release.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('삭제된 글이에요'), findsNothing);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('신고 사유를 선택해 주세요'), findsNothing);
+    expect(find.text('삭제된 글이에요'), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailScreen), findsNothing);
+    expect(find.text('글 0'), findsNothing);
+    expect(find.text('삭제된 글이에요'), findsNothing);
+  });
+
+  testWidgets('댓글 응답을 기다리며 연 신고 창에서 삭제된 글을 신고하면 안내가 한 번만 뜬다', (tester) async {
+    // given
+    final repo = _DeleteRepository();
+    final comments = _HeldComments(repo);
+    final reports = _PostAwareReports(repo);
+    await _openFeed(
+      tester,
+      own: false,
+      posts: repo,
+      commentRepository: comments,
+      reportRepository: reports,
+    );
+    await _sendHeldComment(tester);
+    await _openReportSheet(tester);
+    repo.posts.clear();
+    comments.release.complete();
+    await tester.pumpAndSettle();
+
+    // when
+    await tester.tap(find.text(ReportReason.abuse.label));
+    await tester.pump();
+    await tester.tap(find.text('신고하기'));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(reports.calls, 1);
+    expect(find.text('삭제된 글이에요'), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailScreen), findsNothing);
+    expect(find.text('글 0'), findsNothing);
+    expect(find.text('삭제된 글이에요'), findsNothing);
+  });
+}
+
+// 상세를 열고 댓글을 보낸 뒤, 응답이 오기 전 상태로 둔다.
+Future<void> _sendHeldComment(WidgetTester tester) async {
+  await tester.tap(find.text('글 0'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField), '댓글');
+  await tester.pump();
+  await tester.tap(find.byTooltip('댓글 보내기'));
+  await tester.pump();
+}
+
+Future<void> _openReportSheet(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('더보기'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('이 글 신고하기'));
+  await tester.pumpAndSettle();
+  expect(find.text('신고 사유를 선택해 주세요'), findsOneWidget);
 }
 
 Future<void> _confirmScreen(WidgetTester tester, {Finder? menu}) async {
@@ -271,6 +348,7 @@ Future<_DeleteRepository> _openFeed(
   bool own = true,
   _DeleteRepository? posts,
   FakeCommentRepository? commentRepository,
+  ReportRepository? reportRepository,
 }) async {
   final repo = posts ?? _DeleteRepository();
   final author = own
@@ -294,6 +372,7 @@ Future<_DeleteRepository> _openFeed(
     RepositoryScope(
       postRepository: repo,
       commentRepository: comments,
+      reportRepository: reportRepository,
       child: CommentScope(
         viewModel: CommentViewModelImpl(repository: comments, author: testUser),
         child: MyApp(
@@ -344,5 +423,25 @@ class _HeldComments extends _PostAwareComments {
       author: author,
       requestId: requestId,
     );
+  }
+}
+
+// Firestore 저장소처럼 글이 없으면 신고를 저장하지 않고 삭제를 알린다(#101).
+class _PostAwareReports implements ReportRepository {
+  _PostAwareReports(this._posts);
+
+  final FakePostRepository _posts;
+  int calls = 0;
+
+  @override
+  Future<void> submitReport(
+    String postId, {
+    required ReportReason reason,
+    String? detail,
+  }) async {
+    calls++;
+    if (!_posts.posts.any((post) => post.id == postId)) {
+      throw const ReportPostDeletedException();
+    }
   }
 }
