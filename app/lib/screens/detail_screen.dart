@@ -50,6 +50,9 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<_DetailData?>? _data;
   bool _actionPending = false;
   bool _leaving = false;
+  // 더보기 메뉴가 상세를 덮고 있는 동안 받은 댓글의 삭제 응답(#107). 가려진 화면에는
+  // 안내를 띄우지 않으므로 기억해 두었다가 메뉴가 닫힌 뒤 한 번 띄운다.
+  bool _deletedWhileCovered = false;
   Timer? _offlineRetry;
 
   // 다시 읽기가 겹치면 마지막으로 시작한 읽기의 결과만 상태에 반영한다.
@@ -264,6 +267,8 @@ class _DetailScreenState extends State<DetailScreen> {
       case CommentResult.deleted:
         if (ModalRoute.of(context)?.isCurrent == true) {
           unawaited(_noticeAndLeave());
+        } else {
+          _deletedWhileCovered = true;
         }
       case CommentResult.timedOut:
         if (holdsBody) {
@@ -340,7 +345,11 @@ class _DetailScreenState extends State<DetailScreen> {
         postId: post.id,
         deletePost: () => repository.deletePost(post.id),
       );
-      if (removed) _leaveDeletedPost();
+      if (removed) {
+        _leaveDeletedPost();
+      } else if (_deletedWhileCovered && mounted) {
+        unawaited(_noticeAndLeave());
+      }
     } finally {
       _actionPending = false;
     }
