@@ -160,6 +160,74 @@ void main() {
     expect(find.byType(DetailScreen), findsNothing);
     expect(find.text('글 0'), findsNothing);
   });
+  testWidgets('댓글 응답을 기다리는 동안 더보기를 열어 둔 사이 글이 삭제되면 메뉴를 닫을 때 안내 후 피드로 복귀한다', (tester) async {
+    // given
+    final repo = _DeleteRepository();
+    final comments = _HeldComments(repo);
+    await _openFeed(
+      tester,
+      own: false,
+      posts: repo,
+      commentRepository: comments,
+    );
+    await tester.tap(find.text('글 0'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '댓글');
+    await tester.pump();
+    await tester.tap(find.byTooltip('댓글 보내기'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('더보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('이 글 신고하기'), findsOneWidget);
+
+    // when
+    repo.posts.clear();
+    comments.release.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('삭제된 글이에요'), findsNothing);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('이 글 신고하기'), findsNothing);
+    expect(find.text('삭제된 글이에요'), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailScreen), findsNothing);
+    expect(find.text('글 0'), findsNothing);
+    expect(find.text('삭제된 글이에요'), findsNothing);
+  });
+
+  testWidgets('댓글 응답을 기다리는 동안 더보기를 열었다 닫아도 글이 남아 있으면 상세에 머문다', (tester) async {
+    // given
+    final repo = _DeleteRepository();
+    final comments = _HeldComments(repo);
+    await _openFeed(
+      tester,
+      own: false,
+      posts: repo,
+      commentRepository: comments,
+    );
+    await tester.tap(find.text('글 0'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '댓글');
+    await tester.pump();
+    await tester.tap(find.byTooltip('댓글 보내기'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('더보기'));
+    await tester.pumpAndSettle();
+
+    // when
+    comments.release.complete();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('삭제된 글이에요'), findsNothing);
+    expect(find.byType(DetailScreen), findsOneWidget);
+    expect(find.text('댓글 1'), findsOneWidget);
+  });
 }
 
 Future<void> _confirmScreen(WidgetTester tester, {Finder? menu}) async {
@@ -201,9 +269,10 @@ Future<_DeleteRepository> _openFeed(
   WidgetTester tester, {
   int count = 1,
   bool own = true,
+  _DeleteRepository? posts,
   FakeCommentRepository? commentRepository,
 }) async {
-  final repo = _DeleteRepository();
+  final repo = posts ?? _DeleteRepository();
   final author = own
       ? testUser
       : const Author(id: 'other', nickName: '다른 작성자', colorIndex: 1);
@@ -252,5 +321,28 @@ class _PostAwareComments extends FakeCommentRepository {
   }) async {
     if (!_posts.posts.any((post) => post.id == postId)) return null;
     return super.addComment(postId, body, author: author, requestId: requestId);
+  }
+}
+
+// 댓글 저장 응답을 테스트가 [release]를 완료할 때까지 붙잡아 둔다.
+class _HeldComments extends _PostAwareComments {
+  _HeldComments(super.posts);
+
+  final release = Completer<void>();
+
+  @override
+  Future<AddedComment?> addComment(
+    String postId,
+    String body, {
+    required Author author,
+    required String requestId,
+  }) async {
+    await release.future;
+    return super.addComment(
+      postId,
+      body,
+      author: author,
+      requestId: requestId,
+    );
   }
 }
