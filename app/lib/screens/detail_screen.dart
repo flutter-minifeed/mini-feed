@@ -50,8 +50,8 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<_DetailData?>? _data;
   bool _actionPending = false;
   bool _leaving = false;
-  // 더보기 메뉴가 상세를 덮고 있는 동안 받은 댓글의 삭제 응답(#107). 가려진 화면에는
-  // 안내를 띄우지 않으므로 기억해 두었다가 메뉴가 닫힌 뒤 한 번 띄운다.
+  // 메뉴를 닫는 동안에도 신고 결과가 삭제 안내를 띄울 수 있다.
+  // 메뉴 처리가 끝날 때까지 댓글의 삭제 응답을 기억한다.
   bool _deletedWhileCovered = false;
   Timer? _offlineRetry;
 
@@ -265,7 +265,7 @@ class _DetailScreenState extends State<DetailScreen> {
           _showCommentFailure('댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.', event.body);
         }
       case CommentResult.deleted:
-        if (ModalRoute.of(context)?.isCurrent == true) {
+        if (!_actionPending && ModalRoute.of(context)?.isCurrent == true) {
           unawaited(_noticeAndLeave());
         } else {
           _deletedWhileCovered = true;

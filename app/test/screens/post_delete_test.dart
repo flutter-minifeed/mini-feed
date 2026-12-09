@@ -287,6 +287,48 @@ void main() {
     expect(find.text('글 0'), findsNothing);
     expect(find.text('삭제된 글이에요'), findsNothing);
   });
+
+  testWidgets('신고 창이 닫히는 동안 댓글 삭제 응답이 오면 안내 한 번으로 피드에 복귀한다', (
+    tester,
+  ) async {
+    // given
+    final repo = _DeleteRepository();
+    final comments = _HeldComments(repo);
+    final reports = _HeldReports();
+    await _openFeed(
+      tester,
+      own: false,
+      posts: repo,
+      commentRepository: comments,
+      reportRepository: reports,
+    );
+    await _sendHeldComment(tester);
+    await _openReportSheet(tester);
+    await tester.tap(find.text(ReportReason.abuse.label));
+    await tester.pump();
+    await tester.tap(find.text('신고하기'));
+    await tester.pump();
+    expect(reports.calls, 1);
+
+    // when
+    repo.posts.clear();
+    comments.release.complete();
+    // 응답을 연이어 전달해 댓글 삭제 이벤트가 신고 창의 닫힘과 겹치게 한다.
+    scheduleMicrotask(
+      () => reports.release.completeError(const ReportPostDeletedException()),
+    );
+    await tester.pumpAndSettle();
+
+    // then
+    final notice = find.text('삭제된 글이에요', skipOffstage: false);
+    expect(notice, findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+    expect(find.byType(DetailScreen), findsNothing);
+    expect(find.text('미니피드'), findsOneWidget);
+    expect(find.text('글 0'), findsNothing);
+  });
 }
 
 // 상세를 열고 댓글을 보낸 뒤, 응답이 오기 전 상태로 둔다.
@@ -423,6 +465,22 @@ class _HeldComments extends _PostAwareComments {
       author: author,
       requestId: requestId,
     );
+  }
+}
+
+// 신고 요청의 응답 시점을 테스트에서 제어한다.
+class _HeldReports implements ReportRepository {
+  int calls = 0;
+  final release = Completer<void>();
+
+  @override
+  Future<void> submitReport(
+    String postId, {
+    required ReportReason reason,
+    String? detail,
+  }) {
+    calls++;
+    return release.future;
   }
 }
 
