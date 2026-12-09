@@ -445,6 +445,189 @@ void main() {
     expect(find.text('끊긴 사이 저장된 댓글'), findsOneWidget);
     expect(find.text('댓글 2'), findsOneWidget);
   });
+
+  testWidgets('본문으로 다시 여는 사이 다른 사용자의 첫 댓글이 등록되면 바로 카드·제목·목록이 1개로 맞는다', (tester) async {
+    // given: 댓글 없는 글을 한 번 열었다 닫은 뒤, 다음 상세 조회의 두 읽기 사이에 B가 첫 댓글을 쓴다
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = _RacingCommentRepository(posts);
+    await _openApp(tester, posts: posts, comments: comments);
+    await _openAndLeave(tester, find.text('테스트 본문'));
+    comments.afterRead[comments.reads + 1] = () =>
+        comments.addFromOther('B가 쓴 첫 댓글');
+
+    // when
+    await tester.tap(find.text('테스트 본문'));
+    await tester.pumpAndSettle();
+
+    // then: 나갔다 오거나 입력하지 않아도 세 곳이 같은 수를 보여준다
+    expect(_detailCardCount('1'), findsOneWidget);
+    expect(find.text('댓글 1'), findsOneWidget);
+    expect(find.text('B가 쓴 첫 댓글'), findsOneWidget);
+  });
+
+  testWidgets('댓글 아이콘으로 다시 여는 사이 다른 사용자의 첫 댓글이 등록되면 바로 카드·제목·목록이 1개로 맞는다', (tester) async {
+    // given
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = _RacingCommentRepository(posts);
+    await _openApp(tester, posts: posts, comments: comments);
+    await _openAndLeave(
+      tester,
+      find.byKey(const ValueKey('comments-$_postId')),
+    );
+    comments.afterRead[comments.reads + 1] = () =>
+        comments.addFromOther('B가 쓴 첫 댓글');
+
+    // when
+    await tester.tap(find.byKey(const ValueKey('comments-$_postId')));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(_detailCardCount('1'), findsOneWidget);
+    expect(find.text('댓글 1'), findsOneWidget);
+    expect(find.text('B가 쓴 첫 댓글'), findsOneWidget);
+  });
+
+  testWidgets('다시 여는 사이 다른 사용자가 댓글을 쓰지 않으면 카드와 목록이 0개로 남고 한 번만 읽는다', (tester) async {
+    // given
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = _RacingCommentRepository(posts);
+    await _openApp(tester, posts: posts, comments: comments);
+    await _openAndLeave(tester, find.text('테스트 본문'));
+    final reads = comments.reads;
+
+    // when
+    await tester.tap(find.text('테스트 본문'));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(_detailCardCount('0'), findsOneWidget);
+    expect(find.text('댓글 0'), findsOneWidget);
+    expect(comments.reads, reads + 1);
+  });
+
+  testWidgets('목록을 다시 읽는 사이 댓글이 또 등록되면 카드 수를 다시 읽은 목록에 맞춘다', (tester) async {
+    // given: 첫 읽기 뒤 첫 댓글, 다시 읽기 직전에 두 번째 댓글이 등록된다
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = _RacingCommentRepository(posts);
+    await _openApp(tester, posts: posts, comments: comments);
+    final next = comments.reads + 1;
+    comments
+      ..afterRead[next] = () => comments.addFromOther('B가 쓴 첫 댓글')
+      ..beforeRead[next + 1] = () => comments.addFromOther('B가 쓴 두 번째 댓글');
+
+    // when
+    await tester.tap(find.text('테스트 본문'));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(_detailCardCount('2'), findsOneWidget);
+    expect(find.text('댓글 2'), findsOneWidget);
+    expect(find.text('B가 쓴 첫 댓글'), findsOneWidget);
+    expect(find.text('B가 쓴 두 번째 댓글'), findsOneWidget);
+  });
+
+  testWidgets('읽을 때마다 댓글이 늘어도 목록은 한 번만 다시 읽고 더 읽지 않는다', (tester) async {
+    // given: 목록을 읽을 때마다 직후에 댓글이 하나씩 더 등록된다
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = _RacingCommentRepository(posts)
+      ..addAfterEveryRead = true;
+    await _openApp(tester, posts: posts, comments: comments);
+    final reads = comments.reads;
+
+    // when
+    await tester.tap(find.text('테스트 본문'));
+    await tester.pumpAndSettle();
+    await tester.pump(offlineRetryInterval * 2);
+    await tester.pumpAndSettle();
+
+    // then: 조회 한 번에 처음 읽기와 다시 읽기 두 번만 하고, 보이는 수는 서로 맞는다
+    expect(comments.reads, reads + 2);
+    expect(_detailCardCount('1'), findsOneWidget);
+    expect(find.text('댓글 1'), findsOneWidget);
+  });
+
+  testWidgets('목록을 다시 읽다 실패하면 처음 읽은 화면을 그대로 두고 더 읽지 않는다', (tester) async {
+    // given: 첫 읽기 뒤 첫 댓글이 등록되고, 다시 읽기는 실패한다
+    final posts = FakePostRepository()..posts.add(_testPost(commentCount: 0));
+    final comments = _RacingCommentRepository(posts);
+    await _openApp(tester, posts: posts, comments: comments);
+    final next = comments.reads + 1;
+    comments
+      ..afterRead[next] = () => comments.addFromOther('B가 쓴 첫 댓글')
+      ..failRead[next + 1] = const OfflineException();
+
+    // when
+    await tester.tap(find.text('테스트 본문'));
+    await tester.pumpAndSettle();
+    await tester.pump(offlineRetryInterval * 2);
+    await tester.pumpAndSettle();
+
+    // then: 오류 화면이나 오프라인 화면으로 바꾸지 않고 본문과 입력을 유지한다
+    expect(comments.reads, next + 1);
+    expect(find.text('테스트 본문'), findsOneWidget);
+    expect(find.text('게시글을 불러오지 못했어요.'), findsNothing);
+    expect(find.byType(OfflineBanner), findsNothing);
+    expect(_commentField(tester).enabled, isTrue);
+  });
+}
+
+// 상세를 열었다가 피드로 돌아온다.
+Future<void> _openAndLeave(WidgetTester tester, Finder entry) async {
+  await tester.tap(entry);
+  await tester.pumpAndSettle();
+  expect(find.text('댓글 0'), findsOneWidget);
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+}
+
+// 상세 화면 카드의 댓글 수. 피드 화면은 상세 뒤에 가려져 찾지 않는다.
+Finder _detailCardCount(String count) => find.descendant(
+  of: find.byKey(const ValueKey('comments-$_postId')),
+  matching: find.text(count),
+);
+
+// 상세 조회의 댓글 목록 읽기 앞뒤에 다른 사용자의 등록을 끼워 넣는다. 등록하면
+// Firestore처럼 댓글과 글의 commentCount가 함께 바뀐다.
+class _RacingCommentRepository extends FakeCommentRepository {
+  _RacingCommentRepository(this._posts);
+
+  final FakePostRepository _posts;
+  int reads = 0;
+  bool addAfterEveryRead = false;
+
+  /// 해당 순번의 읽기가 목록을 만들기 전·후에 실행한다.
+  final Map<int, void Function()> beforeRead = {};
+  final Map<int, void Function()> afterRead = {};
+
+  /// 해당 순번의 읽기를 이 오류로 실패시킨다.
+  final Map<int, Exception> failRead = {};
+
+  @override
+  Future<List<Comment>> getComments(String postId) async {
+    final number = ++reads;
+    beforeRead.remove(number)?.call();
+    final error = failRead.remove(number);
+    if (error != null) throw error;
+    final read = await super.getComments(postId);
+    afterRead.remove(number)?.call();
+    if (addAfterEveryRead) addFromOther('B가 쓴 댓글 $number');
+    return read;
+  }
+
+  void addFromOther(String body) {
+    comments.add(
+      Comment(
+        id: 'other-${comments.length + 1}',
+        postId: _postId,
+        author: const Author(id: 'user-2', nickName: '낮잠 자는 물개', colorIndex: 3),
+        body: body,
+        createdAt: DateTime.now(),
+      ),
+    );
+    final index = _posts.posts.indexWhere((post) => post.id == _postId);
+    final count = comments.where((c) => c.postId == _postId).length;
+    _posts.posts[index] = _posts.posts[index].withCommentCount(count);
+  }
 }
 
 const _postId = 'post-1';
