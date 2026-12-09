@@ -511,9 +511,9 @@ void main() {
     final comments = _RacingCommentRepository(posts);
     await _openApp(tester, posts: posts, comments: comments);
     final next = comments.reads + 1;
-    comments
-      ..afterRead[next] = () => comments.addFromOther('B가 쓴 첫 댓글')
-      ..beforeRead[next + 1] = () => comments.addFromOther('B가 쓴 두 번째 댓글');
+    comments.afterRead[next] = () => comments.addFromOther('B가 쓴 첫 댓글');
+    comments.beforeRead[next + 1] = () =>
+        comments.addFromOther('B가 쓴 두 번째 댓글');
 
     // when
     await tester.tap(find.text('테스트 본문'));
@@ -552,9 +552,8 @@ void main() {
     final comments = _RacingCommentRepository(posts);
     await _openApp(tester, posts: posts, comments: comments);
     final next = comments.reads + 1;
-    comments
-      ..afterRead[next] = () => comments.addFromOther('B가 쓴 첫 댓글')
-      ..failRead[next + 1] = const OfflineException();
+    comments.afterRead[next] = () => comments.addFromOther('B가 쓴 첫 댓글');
+    comments.failRead[next + 1] = const OfflineException();
 
     // when
     await tester.tap(find.text('테스트 본문'));
