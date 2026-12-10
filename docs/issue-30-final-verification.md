@@ -34,6 +34,23 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 `post_delete`를 같은 조건에서 재현할 때는 검증 복사본의 `post_delete_device_test.dart`에 있는 데모 프로젝트 ID를 `demo-minifeed-issue21`에서 `demo-minifeed-repositories`로 맞춘다. 이 회차는 기본 규칙과 글 45개에서 시작해 검사 자체가 17건을 만들고 4건을 삭제했다. 종료 직후 두 기기 모두 서버에 글 58건이 남았다.
 
+### 에뮬레이터에서 게시하고 S23에서 반응하기
+
+위 5종 검사는 기기별로 따로 실행했다. 이어서 두 기기의 미니피드 앱을 동시에 열고 서로 다른 익명 계정으로 같은 로컬 Firebase에 접속했다. 아래 시각은 각 기기의 현지 시각이다. 기기 간 시차가 있어 양쪽 로그의 시각 차로 동기화 시간을 계산하지 않았다.
+
+| 순서 | 따라 할 조작 | 화면·로그·서버에서 실제로 확인한 값 |
+| --- | --- | --- |
+| 1 | 에뮬레이터에서 글쓰기 → `PR117-161126` 입력 → 게시. S23의 피드를 당기고 ‘새 글 1개’를 누른다. | 에뮬레이터에 `post.publish start → succeeded`, S23에 `feed.refresh start → newPosts=1 → feed.newPosts result=shown count=1`. 동일 본문 서버 글 1건. [글쓰기](screenshots/issue-30/2026-12-10/pair/avd-compose-input.png) · [S23 새 글 알림](screenshots/issue-30/2026-12-10/pair/s23-chip.png) |
+| 2 | 두 기기에서 같은 상세를 열고, 빈 하트 아이콘을 양쪽에서 한 번씩 누른다. 피드로 나와 당겨서 갱신하고 다시 상세를 연다. | 두 ADB 탭을 병렬로 보냈다. 각 기기 저장 응답은 S23 `count=1`, 에뮬레이터 `count=2`. 최종 서버 `likeCount=2`, 좋아요 문서 2건. 재진입 후 양쪽 화면 모두 2. 첫 좌표 시도는 카드 중앙을 눌러 전송 로그가 없었고 서버는 0이었다. [S23](screenshots/issue-30/2026-12-10/pair/s23-likes.png) · [에뮬레이터](screenshots/issue-30/2026-12-10/pair/avd-likes.png) |
+| 3 | S23에서 `reply-PR117-161126`을 보내고 에뮬레이터에서 상세를 다시 연다. | S23 `comment.send start → sent`. 에뮬레이터에는 ‘댓글 1’과 동일 본문 한 행. 서버 `commentCount=1`, 문서 1건. S23에서는 한글 키보드 위에 입력칸과 전송 버튼이 보였다. 이번 본문 입력은 ADB 영문 입력이다. [전송 직전](screenshots/issue-30/2026-12-10/pair/s23-comment-input.png) · [상대 기기 댓글](screenshots/issue-30/2026-12-10/pair/avd-comment.png) |
+| 4 | S23 더보기 → 이 글 신고하기 → 스팸 · 도배 → 신고하기. | 접수 안내 한 번, 서버 신고 문서 1건(`reason=spam`). 로그는 `[DEBUG] report.send start` 한 줄 뒤 **같은 시각의 `[INFO] report.send result=succeeded` 두 줄**이었다. `ReportViewModel._finish`에 결과 출력이 두 번 들어 있다. 문서 수와 별도로 로그 중복을 기록했다. [접수 화면](screenshots/issue-30/2026-12-10/pair/s23-report.png) |
+
+[에뮬레이터 앱 로그](screenshots/issue-30/2026-12-10/pair/avd-trace.txt) · [S23 앱 로그](screenshots/issue-30/2026-12-10/pair/s23-trace.txt) · [각 조작 직후 Firestore REST 조회](screenshots/issue-30/2026-12-10/pair/server.json)
+
+두 기기에서 Wi-Fi 사용, 비행기 모드 꺼짐, 검증 패키지의 `INTERNET`·`ACCESS_NETWORK_STATE` 권한 허용을 확인했다. 기기 간 조작은 무선 ADB와 에뮬레이터의 ADB로 보냈다.
+
+### 이전 회차의 환경과 기록
+
 | 실행 환경 | 확보한 기록 |
 | --- | --- |
 | Android 15 에뮬레이터 · `f65787d` 기반 디버그 앱 · 로컬 Firebase | 온라인 기능, Firestore 연결 끊기와 복구. 당시 앱 로그는 날짜 접두사를 추가하기 전 형식이다. [앱 출력](screenshots/issue-30/issue30-app-logger-output.txt) · [서버 검사](screenshots/issue-30/issue30-firestore-output.txt) |

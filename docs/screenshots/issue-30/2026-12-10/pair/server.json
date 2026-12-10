@@ -1,0 +1,29 @@
+[
+    {
+        "time":  "2026-12-10T16:11:49.652",
+        "step":  "게시",
+        "body":  "PR117-161126",
+        "documents":  1
+    },
+    {
+        "time":  "2026-12-10T16:13:28.131",
+        "step":  "동시 좋아요",
+        "likeCount":  2,
+        "documents":  2
+    },
+    {
+        "time":  "2026-12-10T16:14:11.381",
+        "step":  "댓글",
+        "commentCount":  1,
+        "documents":  1,
+        "body":  "reply-PR117-161126"
+    },
+    {
+        "time":  "2026-12-10T16:14:28.890",
+        "step":  "신고",
+        "documents":  1,
+        "reason":  {
+                       "stringValue":  "spam"
+                   }
+    }
+]
