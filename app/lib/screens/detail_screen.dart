@@ -50,6 +50,9 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<_DetailData?>? _data;
   bool _actionPending = false;
   bool _leaving = false;
+  // 메뉴를 닫는 동안에도 신고 결과가 삭제 안내를 띄울 수 있다.
+  // 메뉴 처리가 끝날 때까지 댓글의 삭제 응답을 기억한다.
+  bool _deletedWhileCovered = false;
   Timer? _offlineRetry;
 
   // 다시 읽기가 겹치면 마지막으로 시작한 읽기의 결과만 상태에 반영한다.
@@ -262,8 +265,10 @@ class _DetailScreenState extends State<DetailScreen> {
           _showCommentFailure('댓글을 등록하지 못했어요. 입력한 내용은 그대로 있어요.', event.body);
         }
       case CommentResult.deleted:
-        if (ModalRoute.of(context)?.isCurrent == true) {
+        if (!_actionPending && ModalRoute.of(context)?.isCurrent == true) {
           unawaited(_noticeAndLeave());
+        } else {
+          _deletedWhileCovered = true;
         }
       case CommentResult.timedOut:
         if (holdsBody) {
@@ -340,7 +345,11 @@ class _DetailScreenState extends State<DetailScreen> {
         postId: post.id,
         deletePost: () => repository.deletePost(post.id),
       );
-      if (removed) _leaveDeletedPost();
+      if (removed) {
+        _leaveDeletedPost();
+      } else if (_deletedWhileCovered && mounted) {
+        unawaited(_noticeAndLeave());
+      }
     } finally {
       _actionPending = false;
     }
