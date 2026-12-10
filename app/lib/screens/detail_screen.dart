@@ -204,7 +204,7 @@ class _DetailScreenState extends State<DetailScreen> {
       final source = read.fromCache ? 'cache' : 'server';
       log.d('detail.post source=$source');
     }
-    var post = read.post;
+    final post = read.post;
     // 목록을 읽은 뒤 글을 읽기 전에 다른 사용자의 댓글이 등록되면 개수만 늘고 목록에는
     // 없다(#109). 서버 목록이 개수보다 적으면 목록만 한 번 다시 읽고, 실패하면 처음 목록을 둔다.
     if (comments != null && post.commentCount > comments.length) {
@@ -215,10 +215,6 @@ class _DetailScreenState extends State<DetailScreen> {
       } on Exception {
         // 다시 읽기는 맞추기 위한 보조 조회라 실패해도 처음 읽은 화면을 유지한다.
       }
-    }
-    // 다시 읽는 사이 댓글이 또 등록되면 목록이 개수보다 많다. 카드 수를 목록에 맞춘다.
-    if (comments != null && comments.length > post.commentCount) {
-      post = post.withCommentCount(comments.length);
     }
     // 출처는 글을 읽은 시점 기준이다. 댓글을 서버에서 읽었어도 글이 캐시에서 왔으면 캐시 값이다.
     if (ticket != null) {
@@ -426,7 +422,10 @@ class _DetailScreenState extends State<DetailScreen> {
               ? null
               : commentViewModel?.commentsOf(widget.postId, read) ?? read;
           final liked = likes?.shown(data.post) ?? data.post;
-          final post = commentViewModel?.shown(liked) ?? liked;
+          // 목록이 있으면 실제로 표시할 행 수를 쓰고, 오프라인일 때는 저장된 개수를 쓴다.
+          final post = comments == null
+              ? commentViewModel?.shown(liked) ?? liked
+              : liked.withCommentCount(comments.length);
           return Column(
             children: [
               if (comments == null)
@@ -449,8 +448,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                       child: Text(
-                        // 오프라인이면 저장된 글의 댓글 수를 보여준다.
-                        '댓글 ${comments?.length ?? post.commentCount}',
+                        '댓글 ${post.commentCount}',
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
