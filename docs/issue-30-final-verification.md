@@ -111,7 +111,7 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기기 | 담당 | 모델 · Android/API | 설치 및 피드 진입 | 한국어 입력·화면 잘림 | 실패·오프라인 | 증거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | sxngwxn | Galaxy S23 Ultra · Android 16 / API 36 | 검증 APK 설치·서버 피드 진입 | 시스템 한글 키보드·화면 잘림 미측정 | Firestore 연결 차단 시 캐시 유지, 복구 후 댓글 2건·입력칸 확인 | [실기기 화면과 로그](screenshots/issue-30/2026-12-10/s23) |
+| A | sxngwxn | Galaxy S23 Ultra · Android 16 / API 36 | 검증 APK 설치·서버 피드 진입 | 삼성 키보드로 ‘한글’을 조합해 게시. 글쓰기의 게시 버튼, 댓글의 영문 초안과 전송 버튼이 키보드 위에 보였다. 시스템 키보드로 한글 댓글 조합은 ADB 연결 종료로 미확인 | Firestore 연결 차단 시 캐시 유지, 복구 후 댓글 2건·입력칸 확인 | [한글 글쓰기](screenshots/issue-30/2026-12-10/metrics/s23-hangul-compose.png) · [댓글 입력](screenshots/issue-30/2026-12-10/pair/s23-comment-input.png) · [실기기 로그](screenshots/issue-30/2026-12-10/s23) |
 | B | titanfall7274 | — | 미실행 | 미실행 | 미실행 | — |
 | C | gunzzzang | — | 미실행 | 미실행 | 미실행 | — |
 | D | UTORY4624 | Galaxy S25 Ultra · Android 17 / API 37 | 새 설치·익명 로그인·피드 확인 | 글쓰기·댓글 한글 키보드 위 입력란·버튼 확인 | 오프라인 표시·쓰기 실패·복구 확인 | [기기 D 상세][device-d] |
@@ -124,21 +124,70 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기기 | 1회 | 2회 | 3회 | 4회 | 5회 | 조건 · 판정 · 증거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | — | — | — | — | — | — |
+| A | 3,265 ms | 3,017 ms | 2,994 ms | 2,977 ms | 2,864 ms | Galaxy S23 Ultra, 로컬 Firebase, 글 50개, 3초 이내 **3/5회**. 1·2회 목표 초과. [CSV](screenshots/issue-30/2026-12-10/metrics/s23-t53.csv) · [기기 로그](screenshots/issue-30/2026-12-10/metrics/s23-t53-trace.txt) |
 | B | — | — | — | — | — | — |
 | C | — | — | — | — | — | — |
 | D | 2,439 ms | 2,469 ms | 2,392 ms | 2,346 ms | 2,403 ms | 로컬 Firebase, 글 50개, 매회 앱 강제 종료 · 5/5 통과, 평균 2,409.8 ms · [CSV](screenshots/issue-30/device-d/t53.csv) · [시작·첫 카드 로그](screenshots/issue-30/device-d/t53-markers.txt) |
 
+같은 검증 앱과 글 50개로 Android 15 에뮬레이터에서도 5회 측정했다. **21,769 / 21,754 / 32,317 / 65,476 / 12,969 ms**, 3초 이내 0/5회였다. 4회는 수집기의 45초 대기가 끝난 뒤 첫 카드가 표시돼 같은 실행의 기기 로그에서 종료 시각을 회수했다. 에뮬레이터 결과는 실기기 4대 집계와 별도로 기록한다. [CSV](screenshots/issue-30/2026-12-10/metrics/avd-t53.csv) · [기기 로그](screenshots/issue-30/2026-12-10/metrics/avd-t53-trace.txt)
+
+**첫 카드 시간 재현.** 검증 복사본에서 [측정에 사용한 진입점](screenshots/issue-30/2026-12-10/metrics/qa_pair.dart.txt)을 `app/lib/qa_pair.dart`로 저장한다. 기본 Android Firebase 설정의 프로젝트 ID를 로컬 데모 `demo-minifeed-repositories`에 맞추고, 앞 절처럼 8080·9099 포트를 연결한다. `app`에서 `flutter build apk --debug -t lib/qa_pair.dart`로 빌드하고 해당 APK를 설치한다. 이 진입점이 로컬 서버에 연결한 뒤 앱의 `main()`을 호출한다.
+
+<details>
+<summary>새 검증 복사본에서 로컬 전용 Android 설정 준비하기</summary>
+
+복사본의 `app/android/app/build.gradle.kts`에서 `applicationId`만 `com.minifeed.pr117qa`로 바꾼다. 아래 내용은 복사본의 `app/android/app/google-services.json`에 넣는다. 값은 로컬 데모 전용이다. 이 설정으로 두 기기에 같은 APK를 설치하면 위 교차 검증도 직접 실행할 수 있다.
+
+```json
+{
+  "project_info": {
+    "project_number": "123456789012",
+    "project_id": "demo-minifeed-repositories",
+    "storage_bucket": "demo-minifeed-repositories.appspot.com"
+  },
+  "client": [{
+    "client_info": {
+      "mobilesdk_app_id": "1:123456789012:android:1234567890123456",
+      "android_client_info": { "package_name": "com.minifeed.pr117qa" }
+    },
+    "api_key": [{ "current_key": "AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }]
+  }],
+  "configuration_version": "1"
+}
+```
+
+</details>
+
+1. 합성 글 45개에 글 5개를 더해 서버에 50개가 있는지 확인한다. 가장 최근 글 본문은 `QA117-T53-latest`로 지정한다. 같은 설치에서 프로필과 캐시를 유지하고 Wi-Fi를 켠다.
+2. 기기마다 아래 명령을 5회 반복한다. `$pkg`는 검증 APK의 패키지명이다. 이번 실행은 `com.minifeed.pr117qa`였다. `QA117_START` 뒤 첫 `QA117_FIRST_CARD_FRAME`까지 기다린 다음 다음 회차를 시작한다.
+
+```powershell
+adb -s $device shell am force-stop $pkg
+adb -s $device shell "log -t QA117Bench QA117_START && am start -n $pkg/com.minifeed.MainActivity"
+adb -s $device logcat -b main -d -v monotonic -v usec -s QA117Bench:I flutter:I | Select-String 'QA117_START|QA117_FIRST_CARD_FRAME'
+```
+
+3. 두 줄 앞의 기기 경과 시각 차에 1,000을 곱해 ms로 적는다. 종료 표시는 최신 카드가 들어간 Flutter 프레임이 끝날 때 한 번 출력된다. [S23 첫 카드](screenshots/issue-30/2026-12-10/metrics/s23-t53.png) · [에뮬레이터 첫 카드](screenshots/issue-30/2026-12-10/metrics/avd-t53.png)
+
+이 T53 회차는 데이터 준비 스크립트가 로컬 서버를 초기화한 뒤 기기에 남은 익명 프로필 캐시로 피드에 진입했다. 댓글 쓰기까지 이어서 측정할 때는 서버에 같은 사용자의 프로필이 있어야 한다. S23의 첫 댓글 시도에서 서버 프로필 0건, `permissionDenied`, 입력칸에 남은 초안을 확인했다. [실패 화면](screenshots/issue-30/2026-12-10/metrics/s23-t55-setup-rejected.png) · [실제 출력](screenshots/issue-30/2026-12-10/metrics/t55-setup-log.txt)
+
 | 측정 | 이슈 기준 | 기록할 지점 | 기기 · 실측값 · 판정 · 증거 |
 | --- | --- | --- | --- |
 | T54 두 기기 새 글 동기화 | 10회 중 9회 이상 5초 이내 | A 게시 후 B가 새로고침한 순간부터 글 표시까지 | 두 실기기와 팀 Firebase에서 측정 대기 |
-| T55 좋아요·댓글 반응 | 각각 10회, 화면 반영 20회 모두 1초 이내 | 버튼 조작부터 화면 반영까지. 서버 반영 시각도 별도로 기록 | D 화면 반영 20/20 통과 · 좋아요 52.923~121.190 ms, 댓글 240.467~354.837 ms · [CSV](screenshots/issue-30/device-d/t55.csv) |
+| T55 좋아요·댓글 반응 | 각각 10회, 화면 반영 20회 모두 1초 이내 | 버튼 조작부터 화면 반영까지. 서버 응답은 별도로 기록 | A 화면 반영 **20/20 통과** · 좋아요 39.532~56.740 ms, 댓글 193.269~431.964 ms · [S23 CSV](screenshots/issue-30/2026-12-10/metrics/s23-t55.csv) · [로그](screenshots/issue-30/2026-12-10/metrics/s23-t55-trace.txt). D 화면 반영 20/20 통과 · 좋아요 52.923~121.190 ms, 댓글 240.467~354.837 ms · [S25 CSV](screenshots/issue-30/device-d/t55.csv) |
 
 T55 댓글은 전송 버튼에서 손을 뗀 순간부터 작성한 댓글 행이 보일 때까지 잰다. 다른 기기에서 상세를 다시 열 때의 댓글 조회는 T22에서 따로 확인한다. 두 수정은 T53~T55의 목표와 반복 횟수를 바꾸지 않았다. 위 D 수치는 수정 전 `90f2e73`에서 측정했으며, 공통 실행본의 실측값은 별도로 기록한다.
 
+**S23의 T55 재현 순서**
+
+1. 위 측정용 APK로 익명 로그인해 로컬 서버 `users`에 해당 프로필이 있는지 확인한다. 글을 1건 준비하고 상세를 연다. 측정 진입점은 본문이 `QA117-speed`로 시작하는 상세에서 하트의 표시 변화를 기록한다.
+2. 빈 하트에서 시작해 설정·취소를 번갈아 10회 누른다. 매회 화면의 하트와 개수, 앱의 `like.send result=confirmed`, 서버의 `likeCount`와 하위 좋아요 문서를 대조한 뒤 다음 조작을 한다.
+3. 댓글은 서로 다른 글 10개에서 한 번씩 측정한다. 각 글의 상세에서 `QA117-c`로 시작하는 서로 다른 본문을 보내고 같은 본문이 댓글 행에 보이는지 확인한다. 매회 서버 `commentCount=1`과 댓글 문서 1건을 확인한다.
+4. 기기 로그에서 마지막 `QA117_UP`은 버튼에서 손을 뗀 시점이다. 같은 조작의 `QA117_LIKE` 또는 `QA117_COMMENT`에 찍힌 `uiUs`를 1,000으로 나누면 첫 화면 반영까지의 ms다. 서버 응답 열은 같은 시작점부터 앱이 저장 응답을 기록한 시점까지다. 이후 REST로 읽은 문서 수는 별도 열에 적었다.
+
 ## T01~T34 결과 대조
 
-[테스트 케이스 조사 보고서 1.4절](https://app.notion.com/p/2e83de21033682cda4fc0195345984a0)의 T1~T34를 대조했다. T1~T9는 이슈 표기와 맞춰 T01~T09로 적었다. 이 판본의 T15는 서버 응답 10초 제한이며, 상세 진입·키보드는 T17이다. 원문에 남은 추천 버튼 등 예전 UI는 현재 이슈의 구현 기준과 대조해 판정한다. 아래 판정은 기기 D의 기록 범위다. 팀 Firebase의 두 실기기 대조와 A·B·C 결과는 추가로 확인한다. `부분 확인`에는 이미 확인한 동작과 남은 조건을 함께 적었다.
+[테스트 케이스 조사 보고서 1.4절](https://app.notion.com/p/2e83de21033682cda4fc0195345984a0)의 T1~T34를 대조했다. T1~T9는 이슈 표기와 맞춰 T01~T09로 적었다. 이 판본의 T15는 서버 응답 10초 제한이며, 상세 진입·키보드는 T17이다. 원문에 남은 추천 버튼 등 예전 UI는 현재 이슈의 구현 기준과 대조해 판정한다. 아래 판정은 기기 D의 기록 범위다. A에서 재실행한 항목은 위 S23 검증표에 기록했다. 팀 Firebase의 두 실기기 대조와 B·C 결과는 추가로 확인한다. `부분 확인`에는 이미 확인한 동작과 남은 조건을 함께 적었다.
 
 | 케이스 | 절차·기대값 | 적용 여부 | 실제 결과·판정 | 기기·조건·증거 |
 | --- | --- | --- | --- | --- |
@@ -249,7 +298,7 @@ N1 1~5회(초) / 시작·종료 기준:
 
 알림·피드 열은 새로고침 시작부터 잰 시간이다. 피드 표시에는 테스트의 알림 선택까지 포함된다. 좋아요와 댓글은 각 버튼 조작부터 잰다. 댓글은 서버 저장 후 상세의 본문과 개수를 확인했다. 댓글 화면 반응 시간은 입력칸 텍스트와 등록 결과를 구분하지 못하는 측정값을 제외해 기록하지 않았다.
 
-피드 표시는 5회 중 4회가 5초 이내, 좋아요 화면은 5회 중 4회가 1초 이내였다. 두 값은 디버그 에뮬레이터에서 얻은 참고값이다. T53 첫 피드 시간, 실제 두 기기의 T54, T55의 정식 측정 및 실기기 4대 검사는 미실행이다.
+피드 표시는 5회 중 4회가 5초 이내, 좋아요 화면은 5회 중 4회가 1초 이내였다. 두 값은 디버그 에뮬레이터에서 얻은 참고값이다. 이 12월 7일 예비 회차에서는 T53 첫 피드 시간, T54, T55의 정식 측정과 실기기 4대 검사를 진행하지 않았다.
 
 ## Flutter logger 검증 · 2026-12-07
 

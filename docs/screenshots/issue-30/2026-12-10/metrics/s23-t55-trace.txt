@@ -1,0 +1,161 @@
+like 1
+ 49349.516773 16816 16816 I flutter : QA117_UP
+ 49349.573510 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=true uiUs=56740
+ 49349.726166 16816 16816 I flutter : 2026-12-10 16:21:15.027 [INFO] like.send result=confirmed liked=true count=1
+likeCount=1 likes=1
+
+like 2
+ 49352.746765 16816 16816 I flutter : QA117_UP
+ 49352.802766 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=false uiUs=55994
+ 49353.163362 16816 16816 I flutter : 2026-12-10 16:21:18.464 [INFO] like.send result=confirmed liked=false count=0
+likeCount=0 likes=0
+
+like 3
+ 49356.189009 16816 16816 I flutter : QA117_UP
+ 49356.244301 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=true uiUs=55297
+ 49356.348756 16816 16816 I flutter : 2026-12-10 16:21:21.650 [INFO] like.send result=confirmed liked=true count=1
+likeCount=1 likes=1
+
+like 4
+ 49359.018994 16816 16816 I flutter : QA117_UP
+ 49359.062317 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=false uiUs=43313
+ 49359.116513 16816 16816 I flutter : 2026-12-10 16:21:24.418 [INFO] like.send result=confirmed liked=false count=0
+likeCount=0 likes=0
+
+like 5
+ 49361.880462 16816 16816 I flutter : QA117_UP
+ 49361.929482 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=true uiUs=49019
+ 49362.034604 16816 16816 I flutter : 2026-12-10 16:21:27.336 [INFO] like.send result=confirmed liked=true count=1
+likeCount=1 likes=1
+
+like 6
+ 49364.701133 16816 16816 I flutter : QA117_UP
+ 49364.744926 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=false uiUs=43790
+ 49364.822400 16816 16816 I flutter : 2026-12-10 16:21:30.123 [INFO] like.send result=confirmed liked=false count=0
+likeCount=0 likes=0
+
+like 7
+ 49367.479024 16816 16816 I flutter : QA117_UP
+ 49367.518551 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=true uiUs=39532
+ 49367.652550 16816 16816 I flutter : 2026-12-10 16:21:32.954 [INFO] like.send result=confirmed liked=true count=1
+likeCount=1 likes=1
+
+like 8
+ 49370.306152 16816 16816 I flutter : QA117_UP
+ 49370.346067 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=false uiUs=39914
+ 49370.422574 16816 16816 I flutter : 2026-12-10 16:21:35.724 [INFO] like.send result=confirmed liked=false count=0
+likeCount=0 likes=0
+
+like 9
+ 49373.142195 16816 16816 I flutter : QA117_UP
+ 49373.187967 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=true uiUs=45776
+ 49373.249017 16816 16816 I flutter : 2026-12-10 16:21:38.550 [INFO] like.send result=confirmed liked=true count=1
+likeCount=1 likes=1
+
+like 10
+ 49375.801277 16816 16816 I flutter : QA117_UP
+ 49375.847616 16816 16816 I flutter : QA117_LIKE body=QA117-speed-162101-1 liked=false uiUs=46349
+ 49375.936900 16816 16816 I flutter : 2026-12-10 16:21:41.238 [INFO] like.send result=confirmed liked=false count=0
+likeCount=0 likes=0
+
+comment 1
+ 49384.207799 16816 16816 I flutter : QA117_UP
+ 49384.407607 16816 16816 I flutter : 2026-12-10 16:21:49.709 [INFO] comment.send result=sent
+ 49384.444844 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-1 uiUs=237040
+commentCount=1 comments=1
+
+comment 2
+ 49406.431511 16816 16816 I flutter : QA117_UP
+ 49406.692217 16816 16816 I flutter : 2026-12-10 16:22:11.993 [INFO] comment.send result=sent
+ 49406.739666 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-2 uiUs=308151
+commentCount=1 comments=1
+
+comment 3
+ 49425.855618 16816 16816 I flutter : QA117_UP
+ 49426.098285 16816 16816 I flutter : 2026-12-10 16:22:31.399 [INFO] comment.send result=sent
+ 49426.136794 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-3 uiUs=281179
+commentCount=1 comments=1
+
+comment 4
+ 49446.531355 16816 16816 I flutter : QA117_UP
+ 49446.792521 16816 16816 I flutter : 2026-12-10 16:22:52.094 [INFO] comment.send result=sent
+ 49446.836997 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-4 uiUs=305652
+commentCount=1 comments=1
+
+comment 5
+ 49476.173600 16816 16816 I flutter : QA117_UP
+ 49476.575290 16816 16816 I flutter : 2026-12-10 16:23:21.876 [INFO] comment.send result=sent
+ 49476.605549 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-5 uiUs=431964
+commentCount=1 comments=1
+
+comment 6
+ 49514.300648 16816 16816 I flutter : QA117_UP
+ 49514.577570 16816 16816 I flutter : 2026-12-10 16:23:59.879 [INFO] comment.send result=sent
+ 49514.609725 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-6 uiUs=309073
+commentCount=1 comments=1
+
+comment 7
+ 49536.421467 16816 16816 I flutter : QA117_UP
+ 49536.660457 16816 16816 I flutter : 2026-12-10 16:24:21.962 [INFO] comment.send result=sent
+ 49536.697715 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-7 uiUs=276225
+commentCount=1 comments=1
+
+comment 8
+ 49556.316543 16816 16816 I flutter : QA117_UP
+ 49556.504897 16816 16816 I flutter : 2026-12-10 16:24:41.806 [INFO] comment.send result=sent
+ 49556.541534 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-8 uiUs=224986
+commentCount=1 comments=1
+
+comment 9
+ 49575.224217 16816 16816 I flutter : QA117_UP
+ 49575.398240 16816 16816 I flutter : 2026-12-10 16:25:00.699 [INFO] comment.send result=sent
+ 49575.436208 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-9 uiUs=211986
+commentCount=1 comments=1
+
+comment 10
+ 49593.955157 16816 16816 I flutter : QA117_UP
+ 49594.119772 16816 16816 I flutter : 2026-12-10 16:25:19.421 [INFO] comment.send result=sent
+ 49594.148436 16816 16816 I flutter : QA117_COMMENT body=QA117-c-162101-10 uiUs=193269
+commentCount=1 comments=1
+
+기기 시각 · 정상 20회 앱 로그
+2026-12-10 16:21:14.821 [DEBUG] like.send start desired=true
+2026-12-10 16:21:15.027 [INFO] like.send result=confirmed liked=true count=1
+2026-12-10 16:21:18.050 [DEBUG] like.send start desired=false
+2026-12-10 16:21:18.464 [INFO] like.send result=confirmed liked=false count=0
+2026-12-10 16:21:21.492 [DEBUG] like.send start desired=true
+2026-12-10 16:21:21.650 [INFO] like.send result=confirmed liked=true count=1
+2026-12-10 16:21:24.321 [DEBUG] like.send start desired=false
+2026-12-10 16:21:24.418 [INFO] like.send result=confirmed liked=false count=0
+2026-12-10 16:21:27.184 [DEBUG] like.send start desired=true
+2026-12-10 16:21:27.336 [INFO] like.send result=confirmed liked=true count=1
+2026-12-10 16:21:30.004 [DEBUG] like.send start desired=false
+2026-12-10 16:21:30.123 [INFO] like.send result=confirmed liked=false count=0
+2026-12-10 16:21:32.782 [DEBUG] like.send start desired=true
+2026-12-10 16:21:32.954 [INFO] like.send result=confirmed liked=true count=1
+2026-12-10 16:21:35.609 [DEBUG] like.send start desired=false
+2026-12-10 16:21:35.724 [INFO] like.send result=confirmed liked=false count=0
+2026-12-10 16:21:38.445 [DEBUG] like.send start desired=true
+2026-12-10 16:21:38.550 [INFO] like.send result=confirmed liked=true count=1
+2026-12-10 16:21:41.105 [DEBUG] like.send start desired=false
+2026-12-10 16:21:41.238 [INFO] like.send result=confirmed liked=false count=0
+2026-12-10 16:21:49.512 [DEBUG] comment.send start
+2026-12-10 16:21:49.709 [INFO] comment.send result=sent
+2026-12-10 16:22:11.734 [DEBUG] comment.send start
+2026-12-10 16:22:11.993 [INFO] comment.send result=sent
+2026-12-10 16:22:31.158 [DEBUG] comment.send start
+2026-12-10 16:22:31.399 [INFO] comment.send result=sent
+2026-12-10 16:22:51.835 [DEBUG] comment.send start
+2026-12-10 16:22:52.094 [INFO] comment.send result=sent
+2026-12-10 16:23:21.477 [DEBUG] comment.send start
+2026-12-10 16:23:21.876 [INFO] comment.send result=sent
+2026-12-10 16:23:59.603 [DEBUG] comment.send start
+2026-12-10 16:23:59.879 [INFO] comment.send result=sent
+2026-12-10 16:24:21.724 [DEBUG] comment.send start
+2026-12-10 16:24:21.962 [INFO] comment.send result=sent
+2026-12-10 16:24:41.619 [DEBUG] comment.send start
+2026-12-10 16:24:41.806 [INFO] comment.send result=sent
+2026-12-10 16:25:00.527 [DEBUG] comment.send start
+2026-12-10 16:25:00.699 [INFO] comment.send result=sent
+2026-12-10 16:25:19.257 [DEBUG] comment.send start
+2026-12-10 16:25:19.421 [INFO] comment.send result=sent
