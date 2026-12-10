@@ -1,0 +1,43 @@
+2026-12-10 16:08:06.165 [DEBUG] feed.firstPage start
+2026-12-10 16:08:06.941 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=776
+2026-12-10 16:08:07.549 [DEBUG] detail.load start
+2026-12-10 16:08:07.800 [DEBUG] detail.post source=server
+2026-12-10 16:08:07.801 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=251
+2026-12-10 16:08:10.882 [DEBUG] post.delete start
+2026-12-10 16:08:11.035 [INFO] post.delete result=succeeded
+2026-12-10 16:08:11.775 [DEBUG] detail.load start
+2026-12-10 16:08:12.020 [DEBUG] detail.post source=server
+2026-12-10 16:08:12.020 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=244
+2026-12-10 16:08:13.540 [DEBUG] like.send start desired=true
+2026-12-10 16:08:13.628 [WARNING] like.send result=deleted
+2026-12-10 16:08:13.629 [WARNING] feed.likeFailure reason=deleted action=removeCard
+2026-12-10 16:08:14.782 [DEBUG] detail.load start
+2026-12-10 16:08:14.959 [DEBUG] detail.post source=server
+2026-12-10 16:08:14.960 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=177
+2026-12-10 16:08:16.229 [DEBUG] comment.send start
+2026-12-10 16:08:16.317 [WARNING] comment.send result=deleted
+2026-12-10 16:08:18.783 [DEBUG] post.delete start
+2026-12-10 16:08:18.905 [INFO] post.delete result=succeeded
+All tests passed.
+
+flutter drive exit=0
+Firestore REST · 실행 종료 직후
+{
+  "posts": 58,
+  "fixtures": {
+    "fixture-44": {
+      "exists": true,
+      "commentCount": "0",
+      "likeCount": "0",
+      "comments": 0,
+      "likes": 0
+    },
+    "fixture-45": {
+      "exists": true,
+      "commentCount": "2",
+      "likeCount": "0",
+      "comments": 2,
+      "likes": 0
+    }
+  }
+}

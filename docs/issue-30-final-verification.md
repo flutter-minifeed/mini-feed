@@ -29,6 +29,10 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 | `feed_server` | 첫 피드 → 다른 익명 세션이 글 1건 게시 → 당겨서 새로고침 → ‘새 글 1개’ 선택 → 본문 선택 → 뒤로 → 마지막 글에서 글쓰기 취소. 두 기기 모두 45개를 20·20·5건으로 읽었고, 새 글을 선택하면 상세에 같은 본문과 ‘댓글 0’이 표시됐다. 종료 시 서버 글 46건. | [S23 새 글 알림](screenshots/issue-30/2026-12-10/s23/feed_server/02_new_posts_chip.png) · [로그](screenshots/issue-30/2026-12-10/s23/feed_server/trace.txt) / [에뮬레이터 새 글 적용](screenshots/issue-30/2026-12-10/avd/feed_server/03_new_posts_applied.png) · [로그](screenshots/issue-30/2026-12-10/avd/feed_server/trace.txt) |
 | `offline` | Firestore 연결 끊기 → 당겨서 새로고침 → 다른 세션에서 글 1건 추가 → 재연결. 두 기기 모두 기존 20건과 오프라인 안내를 유지했고 복구 후 ‘새 글 1개’가 떴다. 상세에서는 연결을 끊자 댓글을 읽거나 입력할 수 없었고 복구하자 기존 댓글 2건과 입력칸이 돌아왔다. | [S23 오프라인 상세](screenshots/issue-30/2026-12-10/s23/offline/03_detail_offline.png) · [로그](screenshots/issue-30/2026-12-10/s23/offline/trace.txt) / [에뮬레이터 복구 상세](screenshots/issue-30/2026-12-10/avd/offline/04_detail_reconnected.png) · [로그](screenshots/issue-30/2026-12-10/avd/offline/trace.txt) |
 | `comment_failure` | ‘게시글 44’에서 댓글 전송 → 저장 12초 지연 → 새 초안 입력 → 첫 댓글 저장 → 쓰기 거부 규칙에서 다른 댓글 전송. 두 기기에서 시간 초과 안내 때 서버 0건, 늦게 성공한 뒤 1건, 거부 후에도 1건이었다. 새 초안과 거부된 입력이 각각 입력칸에 남았다. | [S23 시간 초과](screenshots/issue-30/2026-12-10/s23/comment_failure/09_send_timeout.png) · [로그](screenshots/issue-30/2026-12-10/s23/comment_failure/trace.txt) / [에뮬레이터 권한 거부](screenshots/issue-30/2026-12-10/avd/comment_failure/08_send_failed.png) · [로그](screenshots/issue-30/2026-12-10/avd/comment_failure/trace.txt) |
+| `like_offline` | 상세에서 하트 선택 → 연결 없음 오류로 전송 대기 → 피드 복귀 → 원글 삭제 후 재전송. 두 기기 모두 피드에서 삭제된 카드가 사라졌다. 다른 글에서 서버가 재전송을 거부하자 하트가 빈 상태로 돌아왔고 화면·서버 개수는 0이었다. | [S23 삭제 안내](screenshots/issue-30/2026-12-10/s23/like_offline/03_deleted_restored.png) · [로그](screenshots/issue-30/2026-12-10/s23/like_offline/trace.txt) / [에뮬레이터 거부 후 복구](screenshots/issue-30/2026-12-10/avd/like_offline/05_rejected_restored.png) · [로그](screenshots/issue-30/2026-12-10/avd/like_offline/trace.txt) |
+| `post_delete` | 작성자 삭제 취소 → 확정 → 다른 세션이 상세의 원글을 삭제한 후 좋아요·댓글 조작 → 피드 중간 글 삭제. 취소한 글은 다시 조회됐고, 확정하면 서버 조회값은 `null`이었다. 삭제 안내 확인 후 대상 카드가 사라졌다. 두 검사는 화면 상태와 서버를 코드로 대조하며 캡처를 생성하지 않는다. | [S23 로그](screenshots/issue-30/2026-12-10/s23/post_delete/trace.txt) · [에뮬레이터 로그](screenshots/issue-30/2026-12-10/avd/post_delete/trace.txt) |
+
+`post_delete`를 같은 조건에서 재현할 때는 검증 복사본의 `post_delete_device_test.dart`에 있는 데모 프로젝트 ID를 `demo-minifeed-issue21`에서 `demo-minifeed-repositories`로 맞춘다. 이 회차는 기본 규칙과 글 45개에서 시작해 검사 자체가 17건을 만들고 4건을 삭제했다. 종료 직후 두 기기 모두 서버에 글 58건이 남았다.
 
 | 실행 환경 | 확보한 기록 |
 | --- | --- |
@@ -36,7 +40,7 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 | Galaxy S25 Ultra · Android 17 · `90f2e73` · 로컬 Firebase | 기능별 정상·실패 조작과 T53·T55 측정. 최초 로그인 실패 시험은 ADB 터널을 끊었다가 복구했다. 인터넷 권한을 뺀 APK는 AI 단독 시험에 사용했다. [기기 D 기록](issue-30-device-d-verification.md) |
 | Galaxy S23 Ultra · Android 16 · `2b5aa96` 기반 검증 APK · 로컬 Firebase | 무선 ADB로 실기기를 조작했다. 검증용 진입점으로 두 익명 세션의 요청 순서와 추가 조회 거부를 제어했다. 병합 후 재실행한 조건은 T22 추가 조회 거부·재진입과 T32 댓글·신고 응답 대기 중 삭제다. [최종 회차 로그](screenshots/issue-30/s23-comment-regression.txt) |
 
-아래는 같은 커밋에서 다음 회차를 재현하는 순서다. 팀 Firebase에서 두 물리 기기를 대조하는 항목과 A·B·C의 공통 빌드 검사, T54 측정은 남아 있다.
+아래는 같은 커밋에서 다음 회차를 재현하는 순서다. 팀 Firebase에서 물리 기기 두 대를 대조하는 T54와 기기 B·C의 실행 기록은 남아 있다.
 
 ### 1. 기기·계정·로그 준비
 
@@ -82,9 +86,9 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기록 항목 | 값 |
 | --- | --- |
-| 팀 검사 커밋 · 앱 버전 · Flutter/Dart | — |
-| 공통 초기 데이터 · Firebase 환경 · 네트워크 | — |
-| 검사 일시 · 결과 취합 | — · sxngwxn |
+| 이번 기기 A·에뮬레이터 실행본 | `5036255` · 1.0.0+1 · Flutter 3.47.5 / Dart 3.13.4. 팀 전체 공통 커밋은 미확정 |
+| 초기 데이터 · Firebase 환경 · 네트워크 | 기능별 합성 글 45개 · 로컬 Auth·Firestore · ADB 포트 연결 |
+| 검사 일시 · 결과 취합 | 2026-12-10 · sxngwxn |
 
 ## 실기기 4대
 
@@ -212,7 +216,7 @@ N1 1~5회(초) / 시작·종료 기준:
 - `flutter test --no-pub --reporter expanded`는 349개가 통과했고 1개를 건너뛰었다.
 - `tests/firestore`에서 로컬 Firestore 에뮬레이터로 `npm test`를 실행했다. 172개 통과, 실패·건너뜀 0개.
 - 기기 D의 기준 `90f2e73`에서는 정적 분석 문제 0건, Flutter 352개 통과·1개 건너뜀, Firestore 규칙 182개 통과다. Chrome 저장소 검사는 40개 통과·1개 실패였다. 재연결 뒤 신고 응답이 8초 안에 확인되지 않았고 S25에서는 접수와 저장 한 건을 확인했다. [D 검사 원본](screenshots/issue-30/device-d/verification-log.txt)
-- A·B·C 실기기 결과와 팀 Firebase의 두 기기 측정은 공통 커밋을 확정한 뒤 이어서 기록한다.
+- A의 로컬 Firebase 실행 결과는 위 기기별 기록에 반영했다. B·C와 팀 Firebase의 두 기기 측정은 공통 커밋을 확정한 뒤 기록한다.
 
 ## Android 15 에뮬레이터 예비 검증 · 2026-12-07
 

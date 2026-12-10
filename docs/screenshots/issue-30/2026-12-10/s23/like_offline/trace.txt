@@ -1,0 +1,38 @@
+2026-12-10 16:03:40.831 [DEBUG] feed.firstPage start
+2026-12-10 16:03:41.708 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=878
+2026-12-10 16:03:42.426 [DEBUG] detail.load start
+2026-12-10 16:03:42.496 [DEBUG] detail.post source=cache
+2026-12-10 16:03:42.496 [INFO] detail.load result=loaded comments=unavailable commentCount=0 elapsedMs=70
+2026-12-10 16:03:43.044 [DEBUG] like.send start desired=true
+2026-12-10 16:03:43.045 [WARNING] like.send result=waiting cause=offline
+2026-12-10 16:03:53.052 [DEBUG] like.resend start desired=true
+2026-12-10 16:03:53.136 [WARNING] like.send result=deleted
+2026-12-10 16:03:53.140 [WARNING] feed.likeFailure reason=deleted action=removeCard
+2026-12-10 16:03:54.196 [DEBUG] like.send start desired=true
+2026-12-10 16:03:54.197 [WARNING] like.send result=waiting cause=offline
+2026-12-10 16:04:04.198 [DEBUG] like.resend start desired=true
+2026-12-10 16:04:04.449 [ERROR] like.resend result=failed cause=permissionDenied
+2026-12-10 16:04:04.450 [WARNING] feed.likeFailure reason=rejected action=keepCard
+All tests passed.
+
+flutter drive exit=0
+Firestore REST · 실행 종료 직후
+{
+  "posts": 44,
+  "fixtures": {
+    "fixture-44": {
+      "exists": false,
+      "commentCount": null,
+      "likeCount": null,
+      "comments": 0,
+      "likes": 0
+    },
+    "fixture-45": {
+      "exists": true,
+      "commentCount": "2",
+      "likeCount": "0",
+      "comments": 2,
+      "likes": 0
+    }
+  }
+}
