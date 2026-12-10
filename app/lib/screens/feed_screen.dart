@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../utils/app_logger.dart';
 import '../viewmodels/comment_scope.dart';
 import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
@@ -322,6 +323,10 @@ class _FeedScreenState extends State<FeedScreen> {
     final deleted = failure.reason == LikeFailure.deleted;
     final detail = _detailRoute;
     if (deleted) _removePost(_repository!, failure.post.id);
+    log.w(
+      'feed.likeFailure reason=${failure.reason.name} '
+      'action=${deleted ? 'removeCard' : 'keepCard'}',
+    );
     if (deleted &&
         detail != null &&
         detail.isCurrent &&
