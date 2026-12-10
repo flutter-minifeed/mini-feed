@@ -69,3 +69,12 @@ R32submit: 신고 전송 후 삭제 안내 한 번, 피드 복귀·카드 제거
 R22none: 카드=0; 제목=댓글 0; reads=1
 R22second: 카드=2; 제목=댓글 2; reads=2
 R22continual: 카드=1; 제목=댓글 1; reads=2
+
+R32overlap | 두 요청 대기 후 작성자가 삭제. 실제 댓글 저장소 응답을 받은 뒤 신고 저장소 호출을 재개했다.
+2026-12-10 15:15:00.798 [DEBUG] comment.send start
+2026-12-10 15:15:08.285 [DEBUG] report.send start
+2026-12-10 15:15:08.587 [WARNING] comment.send result=deleted
+2026-12-10 15:15:08.750 [WARNING] report.send result=postDeleted
+화면 판독: 삭제 안내 한 번, 확인 후 피드 복귀·대상 카드 없음
+Firestore REST: 원글 없음, 댓글 0건, 신고 0건
+firebase emulators:export overlap-firestore --only firestore --project demo-minifeed-qa30 → Export complete
