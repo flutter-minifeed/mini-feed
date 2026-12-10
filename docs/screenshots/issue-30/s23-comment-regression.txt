@@ -55,3 +55,17 @@ R32submit: posts/R32submit/reports 하위 문서 0건
 
 firebase emulators:export before-fix-export --only firestore --project demo-minifeed-qa30 → Export complete
 firebase emulators:export final-firestore --only firestore --project demo-minifeed-qa30 → Export complete
+
+기기 화면 판독 및 조회 횟수 | 카드/목록은 Android 접근성 노드, reads는 검증 진입점의 실제 목록 호출 횟수
+R22body: reads=2; 화면=1 / 댓글 1 / peer-R22body / 댓글 보내기
+R22icon: reads=2; 화면=1 / 댓글 1 / peer-R22icon / 댓글 보내기
+R32menu: 안내 1회, 확인 후 피드 복귀·카드 제거
+R32report: 안내 1회, 확인 후 피드 복귀·카드 제거
+R32ok: 삭제 안내 없이 상세 유지, 댓글 한 건
+추가 조회 거부: 카드=2; 제목=댓글 1
+추가 조회 거부: 카드=1; 제목=댓글 1
+정상 재진입: 카드=2; 제목=댓글 2
+R32submit: 신고 전송 후 삭제 안내 한 번, 피드 복귀·카드 제거
+R22none: 카드=0; 제목=댓글 0; reads=1
+R22second: 카드=2; 제목=댓글 2; reads=2
+R22continual: 카드=1; 제목=댓글 1; reads=2

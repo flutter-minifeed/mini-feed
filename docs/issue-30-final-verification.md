@@ -202,7 +202,7 @@ Firebase CLI `15.36.0`으로 로컬 Auth·Firestore 에뮬레이터를 실행했
 
 `source=cache`는 앱이 Firestore에서 서버 응답을 받지 못해 캐시를 쓴 기록이다. Wi-Fi가 실제로 끊겼는지는 검사 시 기기 설정과 함께 확인한다. `elapsedMs`는 해당 요청의 소요 시간이다. 앱 시작부터 첫 피드가 표시되기까지의 T53 측정은 별도로 한다.
 
-Android 15 디버그 에뮬레이터에서 Firestore 연결을 끊었다 켰다. 서버 → 캐시 → 서버 순서와 오프라인 상세의 댓글 제한 및 복구 로그가 표의 기대값과 일치했다. 온라인 5회 각각에서 좋아요 확정과 댓글 저장 로그를 확인했다. Flutter 테스트는 349개 통과·1개 건너뜀이다. 해당 테스트의 권한 거부와 10초 초과 시나리오에서도 각각 다른 로그가 찍혔다. [실제 앱 로그 발췌](screenshots/issue-30/issue30-app-logger-output.txt)
+Android 15 디버그 에뮬레이터에서 Firestore 연결을 끊었다 켰다. 서버 → 캐시 → 서버 순서와 오프라인 상세의 댓글 제한 및 복구 로그가 표의 기대값과 일치했다. 온라인 5회 각각에서 좋아요 확정과 댓글 저장 로그를 확인했다. Flutter 테스트는 349개 통과·1개 건너뜀이다. 해당 테스트의 권한 거부와 10초 초과 시나리오에서도 각각 다른 로그가 찍혔다. [당시 로그 발췌](screenshots/issue-30/issue30-app-logger-output.txt)는 날짜 접두사를 추가하기 전 형식이다. 아래 저장 명령은 [S23 실기기 로그](screenshots/issue-30/s23-comment-regression.txt)에서 날짜와 레벨이 있는 줄을 선택한다.
 
 Android 실기기에 디버그 앱을 띄운 뒤 별도 PowerShell 터미널에서 아래 명령을 실행하면 로그를 파일에 저장할 수 있다. `DEVICE_ID`는 `flutter devices`에 나온 값으로 바꾼다.
 
