@@ -7,6 +7,7 @@ import '../models/post.dart';
 import '../repository/offline_exception.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../utils/app_logger.dart';
 import '../viewmodels/comment_scope.dart';
 import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
@@ -121,16 +122,32 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<_DetailData?> _load(RepositoryScope repositories) async {
     final generation = ++_loadGeneration;
+    final elapsed = Stopwatch()..start();
+    log.d('detail.load start');
     // 늦게 끝난 이전 읽기가 최신 결과의 상태나 재확인 예약을 덮어쓰지 않게 한다.
     bool isLatest() => mounted && generation == _loadGeneration;
     final shown = _shown;
     try {
       final result = await _read(repositories, isLatest);
-      if (isLatest()) _shown = result;
+      if (isLatest()) {
+        _shown = result;
+        if (result == null) {
+          log.i('detail.load result=missing');
+        } else {
+          final comments = result.comments;
+          final availability = comments == null ? 'unavailable' : 'available';
+          log.i(
+            'detail.load result=loaded comments=$availability '
+            'commentCount=${comments?.length ?? 0} elapsedMs=${elapsed.elapsedMilliseconds}',
+          );
+        }
+      }
       return result;
-    } on OfflineException {
+    } on OfflineException catch (error) {
+      if (isLatest()) logAppFailure('detail.load', error);
       rethrow;
-    } catch (_) {
+    } catch (error) {
+      if (isLatest()) logAppFailure('detail.load', error);
       if (shown == null) rethrow;
       // 오류가 이어져도 입력할 때마다 다시 읽지 않도록 확인 간격을 다시 걸고,
       // 오프라인 화면이었다면 자동 재확인도 이어 간다.
@@ -182,6 +199,10 @@ class _DetailScreenState extends State<DetailScreen> {
         unawaited(_noticeAndLeave());
       }
       return null;
+    }
+    if (isLatest()) {
+      final source = read.fromCache ? 'cache' : 'server';
+      log.d('detail.post source=$source');
     }
     final post = read.post;
     // 목록을 읽은 뒤 글을 읽기 전에 다른 사용자의 댓글이 등록되면 개수만 늘고 목록에는

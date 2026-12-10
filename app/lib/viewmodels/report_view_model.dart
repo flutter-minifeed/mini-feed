@@ -89,6 +89,13 @@ class ReportViewModel extends ChangeNotifier {
     } else {
       logAppFailure('report.send', error);
     }
+    if (status == ReportStatus.succeeded) {
+      log.i('report.send result=succeeded');
+    } else if (status == ReportStatus.postDeleted) {
+      log.w('report.send result=postDeleted');
+    } else {
+      logAppFailure('report.send', error);
+    }
     _setStatus(status);
   }
 

@@ -1,0 +1,125 @@
+기기 D 실행 기록 발췌 · 기준 90f2e738d22736d8010515bc2faa9c24dba89a56
+
+12월 7일 기기 D 검증
+T01 PRECHECK PASS: fresh QA installation opens feed and creates one anonymous profile in local Firestore
+T02 PRECHECK PASS: same anonymous profile, nickname and color after Android force-stop and restart
+T03 PRECHECK PASS: new profile, previous post ownership and like state are separated
+T04 PRECHECK PASS (QA backend disconnected): actual retry button opens feed and creates a new anonymous profile after restoring ADB tunnels
+T05 PRECHECK UI: local Firestore has 50 documents; visual cards=50, exact descending order=True.
+T05 PRECHECK PASS: physical Android SDK read 20,20,10 in exact descending order; final cursor absent
+T06 PRECHECK PASS: showed empty-feed message; local Firestore posts count 0
+T07 PRECHECK PASS: 10 fixed-clock boundaries
+AI app-only: Android test package configured without INTERNET permission
+PR89: 9 inputs, 72 scores; max error 8.435462794942339e-08
+Team: 7 inputs, 56 scores; max error 8.435462794942339e-08
+[#29] timeout recovery: 8 scores, tags=[여행]
+T10 PRECHECK PASS: empty and whitespace-only body disable publish on physical Android; no extra document in demo Firestore
+T12 PARTIAL: adding only a tag keeps body counter at 0 / 300 and publish disabled
+T16 PRECHECK PASS: empty draft closes directly; body-only and tag-only require discard confirmation; continue retains body
+T17 PRECHECK PASS: card body opens detail; feed comment button opens detail, focuses comment editor, and opens IME
+T21 PARTIAL: send remains disabled for empty and whitespace-only comments
+T26 PRECHECK PASS: exactly five reasons; submit disabled without selection and enabled after selecting a reason
+T09 PASS: second session write, refresh shows one-new-post indicator, applies new post, previous boundary and scroll verified
+T20 PARTIAL: offline like remains marked; deleted and server-rejected writes restore heart and count with notice; no like document
+T15/T23 COMMENT PARTIAL: 12s controlled latency shows timeout and keeps input; late save leaves newer draft; denied write keeps input and server count
+T24 PARTIAL: offline feed/detail cached; comments blocked; reconnect restores comments and shows new-post indicator
+T32 #101 PARTIAL: stale report shows deleted-post message, returns to feed, no retry prompt or report document
+T11 PASS: direct Android input 299/300/301 and 301 via Android clipboard cap at 300
+T12 PASS: newline kept, outer whitespace trimmed, tag saved separately
+T13 PASS: repeated submission ignored while locked; draft remains; retry commits one post
+T15 PASS: controlled delayed post, comment, and report retain input and show timeout; comment/report acknowledge late and post retry saves one
+T27/T28 PASS: report detail 0/100/101 saved null/100/100; existing report row reused; ten different posts each have a report document
+T29 PASS: real server writes denied in feed and detail; chosen reason/detail retained; restored rules and retry persist selected reason/detail
+T31 PARTIAL: cancel preserves post, owner confirmation removes it for both Firebase sessions, scrolled feed offset preserved
+T32 PASS: deleted post interactions like/comment/report show notice and remove stale card; stale report creates no document
+T21 PASS: empty and whitespace disabled; 199/200 allowed; 201 editable and blocked; 200-character payload stored and editor cleared
+T55 PRECHECK debug APK and local Firestore: like UI ms=[58,55,55,52,45,50,50,49,44,47]; comment row UI ms=[190,231,210,338,274,243,1383,528,234,218]; 10 comments server-confirmed. 19/20 within 1s.
+T08 PARTIAL: Galaxy feed reload plus one-new-post indicator apply shows the post from an independent anonymous Firebase session
+T18 PARTIAL: like/unlike updates Galaxy feed and detail plus both logical sessions' server totals
+T53 PRECHECK: Galaxy debug QA APK, Wi-Fi ADB and local Firestore, 50 posts, process force-stopped each run; device-monotonic timestamp immediately before activity launch to first Flutter post-card frame
+T53 milliseconds: 2083, 2108, 2258, 2112, 4392; 4/5 within 3000ms
+T14 PASS: 5/5 offline post attempts kept body and chip; after re-enable and tap retry each saved only one post
+T19 PARTIAL: physical offline repeated taps and two anonymous sessions' concurrent likes; authoritative like count 2
+T20 PASS: authoritative count 0 while Firestore is disabled; on recovery final selected state stored once; existing Android run restores on delete/rules denial
+T22 PARTIAL: clear input on successful comment; two anonymous sessions agree on order and count 2
+T23 PARTIAL: server rejection preserves draft; restoring rules and pressing Retry stores one comment
+
+12월 8일 T55
+I/flutter ( 9946): DEVICE_D_T55,like,1,121190,193549
+I/flutter ( 9946): DEVICE_D_T55,like,2,73028,115388
+I/flutter ( 9946): DEVICE_D_T55,like,3,54023,203850
+I/flutter ( 9946): DEVICE_D_T55,like,4,52923,211063
+I/flutter ( 9946): DEVICE_D_T55,like,5,62588,139468
+I/flutter ( 9946): DEVICE_D_T55,like,6,57096,143746
+I/flutter ( 9946): DEVICE_D_T55,like,7,59059,141974
+I/flutter ( 9946): DEVICE_D_T55,like,8,62137,146008
+I/flutter ( 9946): DEVICE_D_T55,like,9,63809,125576
+I/flutter ( 9946): DEVICE_D_T55,like,10,57356,140449
+I/flutter ( 9946): DEVICE_D_T55,comment,1,354837,339974
+I/flutter ( 9946): DEVICE_D_T55,comment,2,240467,227440
+I/flutter ( 9946): DEVICE_D_T55,comment,3,300314,286400
+I/flutter ( 9946): DEVICE_D_T55,comment,4,276336,324644
+I/flutter ( 9946): DEVICE_D_T55,comment,5,287092,287401
+I/flutter ( 9946): DEVICE_D_T55,comment,6,338661,447864
+I/flutter ( 9946): DEVICE_D_T55,comment,7,259755,301298
+I/flutter ( 9946): DEVICE_D_T55,comment,8,283535,276070
+I/flutter ( 9946): DEVICE_D_T55,comment,9,290997,277407
+I/flutter ( 9946): DEVICE_D_T55,comment,10,311850,280334
+
+피드·좋아요·댓글 회귀
+I/flutter (24890): [#13] native pages 20 -> 20 -> 5; unique=45; missing=null; comments ordered
+I/flutter (24890): [#13] second client write -> refresh -> chip -> new post at top
+I/flutter (24890): [#13] cancel writing preserved loaded pages and scroll position
+I/flutter (24890): [#13] detail same body; comments=0; last fixture visible
+I/flutter (24890): [#15] offline refresh -> cached feed + banner
+I/flutter (24890): [#15] reconnect -> snackbar + new post chip, list kept
+I/flutter (24890): [#15] offline detail -> cached body, comments blocked
+I/flutter (24890): [#15] reconnect on detail -> comments reloaded, input enabled
+I/flutter (24890): [#19] leave detail -> post deleted -> restored
+I/flutter (24890): [#19] rules deny resend -> restored with notice
+I/flutter (24890): [#20] late save closes notice, new draft kept
+I/flutter (24890): [#20] rules deny -> failure notice, input kept
+
+신고 재연결 후 서버 신고 한 건
+I/flutter (27778): DEVICE_D_REPORT reconnect_to_ack_ms=144
+All tests passed.
+
+AI 태그
+I/flutter (24005): [#29] fixed cases passed: 9
+I/flutter (24005): DEVICE_D_AI input=오늘 점심은 따뜻한 국수를 먹었어 keyboard=false
+I/flutter (24005): DEVICE_D_AI offline inference and tag selection pass
+I/flutter (24005): DEVICE_D_AI server, feed and detail tags pass
+
+오프라인 댓글·태그와 삭제 창
+I/flutter ( 5322): DEVICE_D_EXTRA T31 outside tap keeps original post
+I/flutter ( 5322): DEVICE_D_EXTRA T24 same tag survives in both cached screens
+I/flutter ( 5322): DEVICE_D_EXTRA T23 offline notice and draft preserved
+I/flutter ( 5322): DEVICE_D_EXTRA T23 used restored send action after reconnect
+I/flutter ( 5322): DEVICE_D_EXTRA T23 comment stored once after reconnect
+All tests passed.
+
+한국어 키보드
+COMPOSE: Android IME visible, editor and publish control exposed
+COMMENT: Android IME visible, editor and send control exposed
+
+Flutter 정적 분석
+No issues found! (ran in 24.3s)
+
+Flutter 테스트
+00:09 +352 ~1: All tests passed!
+
+Firestore 규칙
+ℹ tests 182
+ℹ pass 182
+ℹ fail 0
+ℹ skipped 0
+
+Chrome 저장소 통합 검사
+00:02 +15: All tests passed!
+00:00 +1: All tests passed!
+00:04 +9: All tests passed!
+00:02 +6: All tests passed!
+00:01 +6: All tests passed!
+00:18 +3 -1: 연결이 돌아오면 재시도 없이 저장된 신고의 늦은 성공을 반영한다 [E]
+  TimeoutException after 0:00:08.000000: Future not completed
+00:18 +3 -1: Some tests failed.
