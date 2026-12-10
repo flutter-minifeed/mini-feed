@@ -98,7 +98,7 @@ class _FeedScreenState extends State<FeedScreen> {
     final requestId = ++_requestId;
     final operation = isRefresh ? 'feed.refresh' : 'feed.firstPage';
     final elapsed = Stopwatch()..start();
-    appLogger.d('$operation start');
+    log.d('$operation start');
     final repository = _repository!;
     _offlineRetry?.cancel();
     setState(() {
@@ -138,8 +138,8 @@ class _FeedScreenState extends State<FeedScreen> {
       // 재연결 안내는 실제로 오프라인이었다가 서버에 다시 닿았을 때만 띄운다.
       // 권한 오류 같은 다른 실패 뒤 새로고침에 성공한 것은 연결 복구가 아니다(#15).
       final recovered = !offline && _offline;
-      if (offline && !_offline) appLogger.w('feed.connection state=offline');
-      if (recovered) appLogger.i('feed.connection state=recovered');
+      if (offline && !_offline) log.w('feed.connection state=offline');
+      if (recovered) log.i('feed.connection state=recovered');
       // 오프라인 새로고침의 캐시 페이지는 읽던 글보다 적을 수 있다(캐시에서 지워졌거나
       // 한 번도 저장되지 않은 글). 이미 보이던 목록을 줄이지 않도록 그대로 둔다(#15).
       final keepList = offline && isRefresh && _posts.isNotEmpty;
@@ -161,9 +161,9 @@ class _FeedScreenState extends State<FeedScreen> {
       });
       final source = offline ? 'cache' : 'server';
       if (nothingCached) {
-        appLogger.w('$operation result=unavailable source=cache count=0');
+        log.w('$operation result=unavailable source=cache count=0');
       } else {
-        appLogger.i(
+        log.i(
           '$operation result=loaded source=$source '
           'count=${posts.length} retained=$keepList newPosts=${showChip ? newPostCount : 0} '
           'elapsedMs=${elapsed.elapsedMilliseconds}',
@@ -199,7 +199,7 @@ class _FeedScreenState extends State<FeedScreen> {
       // 오프라인 안내를 유지하고 재확인을 이어 간다. 그래야 연결이 돌아왔을 때
       // 직접 당기지 않아도 새 글 칩과 재연결 안내가 뜬다(#15).
       if (_offline && error is TimeoutException) {
-        appLogger.w('$operation result=retrying cause=timeout');
+        log.w('$operation result=retrying cause=timeout');
         setState(() {
           _loading = false;
           _refreshing = false;
@@ -280,13 +280,13 @@ class _FeedScreenState extends State<FeedScreen> {
     _offlineRetry?.cancel();
     setState(() => _loadingMore = true);
     final elapsed = Stopwatch()..start();
-    appLogger.d('feed.nextPage start');
+    log.d('feed.nextPage start');
     try {
       final page = await _readPage(() => repository.getPostPage(after: cursor));
       if (!mounted || requestId != _requestId) return;
       if (page.fromCache) {
-        if (!_offline) appLogger.w('feed.connection state=offline');
-        appLogger.w('feed.nextPage result=deferred source=cache');
+        if (!_offline) log.w('feed.connection state=offline');
+        log.w('feed.nextPage result=deferred source=cache');
         // 캐시로 만든 다음 페이지는 읽은 적 없는 중간 글이 빠질 수 있어 붙이지 않는다(#15).
         // 커서는 그대로 두고, 첫 페이지처럼 오프라인 안내와 재확인으로 복구를 기다린다.
         setState(() {
@@ -313,7 +313,7 @@ class _FeedScreenState extends State<FeedScreen> {
       // 오프라인이던 피드가 서버에서 다음 페이지를 받았으면 연결된 것이다.
       // 10초 재확인을 기다리지 않고 바로 첫 페이지를 다시 읽어, 오프라인 동안 올라온
       // 새 글 칩과 재연결 안내를 보여주고 오프라인 안내를 끈다(#15).
-      appLogger.i(
+      log.i(
         'feed.nextPage result=loaded source=server '
         'count=${page.posts.length} elapsedMs=${elapsed.elapsedMilliseconds}',
       );
@@ -407,7 +407,7 @@ class _FeedScreenState extends State<FeedScreen> {
       _moreFailed = false;
     });
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
-    appLogger.i('feed.newPosts result=shown count=$_highlightedPostCount');
+    log.i('feed.newPosts result=shown count=$_highlightedPostCount');
   }
 
   int _countHighlightedPosts() {

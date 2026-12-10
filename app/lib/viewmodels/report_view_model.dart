@@ -28,10 +28,10 @@ class ReportViewModel extends ChangeNotifier {
 
     final attempt = Completer<ReportStatus?>();
     _latestAttempt = attempt;
-    appLogger.d('report.send start');
+    log.d('report.send start');
     _timer = Timer(_reportTimeout, () {
       // Firestore may still acknowledge this write after the UI stops waiting.
-      appLogger.w('report.send result=timedOut');
+      log.w('report.send result=timedOut');
       attempt.complete(ReportStatus.timedOut);
       _setStatus(ReportStatus.timedOut);
     });
@@ -76,7 +76,7 @@ class ReportViewModel extends ChangeNotifier {
       return;
     }
     if (status == ReportStatus.succeeded) {
-      appLogger.i('report.send result=succeeded');
+      log.i('report.send result=succeeded');
     } else {
       logAppFailure('report.send', error);
     }

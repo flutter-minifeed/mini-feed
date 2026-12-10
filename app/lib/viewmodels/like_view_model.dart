@@ -193,7 +193,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
 
   Future<void> _send(Post post, {required bool liked}) async {
     _failed.remove(post.id);
-    appLogger.d('like.send start desired=$liked');
+    log.d('like.send start desired=$liked');
     _sending[post.id] = _stateWithLike(_lastKnownState(post), liked: liked);
     notifyListeners();
 
@@ -231,7 +231,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     required String cause,
   }) {
     if (_disposed) return;
-    appLogger.w('like.send result=waiting cause=$cause');
+    log.w('like.send result=waiting cause=$cause');
     _waiting[original.id] = (post: original, liked: liked);
     _finish(original);
     _scheduleResend();
@@ -254,7 +254,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   // 다시 보내도 개수는 한 번만 바뀐다.
   Future<void> _resend(String postId) async {
     final sent = _waiting[postId]!;
-    appLogger.d('like.resend start desired=${sent.liked}');
+    log.d('like.resend start desired=${sent.liked}');
     _failed.remove(postId);
     final LikeState? result;
     try {
@@ -319,7 +319,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
   void _finish(Post post, {LikeState? confirmed, LikeFailureEvent? failure}) {
     if (_disposed) return;
     if (confirmed != null) {
-      appLogger.i(
+      log.i(
         'like.send result=confirmed liked=${confirmed.liked} count=${confirmed.likeCount}',
       );
       _known[post.id] = (state: confirmed, version: ++_clock);
@@ -328,7 +328,7 @@ class LikeViewModelImpl extends ChangeNotifier implements LikeViewModel {
     notifyListeners();
     if (failure != null) {
       if (failure.reason == LikeFailure.deleted) {
-        appLogger.w('like.send result=deleted');
+        log.w('like.send result=deleted');
       }
       _failed[post.id] = failure;
       _failures.add(failure);

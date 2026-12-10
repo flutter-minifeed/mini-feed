@@ -171,7 +171,7 @@ Firebase CLI `15.36.0`으로 로컬 Auth·Firestore 에뮬레이터를 실행했
 
 ## 앱 코드 로그로 연결 상태 확인
 
-디버그 빌드에서 앱이 `[MiniFeed][레벨]` 형식으로 기록한다. 다음 기준으로 콘솔의 실제 출력과 화면을 대조한다.
+디버그 빌드는 `yyyy-MM-dd HH:mm:ss.SSS [레벨] 메시지` 형식으로 기기 현지 시각을 기록한다. 다음 기준으로 콘솔의 실제 출력과 화면을 대조한다.
 
 | 조건 | 기대 로그와 확인할 화면 |
 | --- | --- |
@@ -189,7 +189,7 @@ Android 실기기에 디버그 앱을 띄운 뒤 별도 PowerShell 터미널에�
 
 ```powershell
 flutter logs -d DEVICE_ID 2>&1 |
-  Select-String -SimpleMatch '[MiniFeed]' |
+  Select-String -Pattern '\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[(DEBUG|INFO|WARNING|ERROR|FATAL)\] ' |
   Tee-Object -FilePath (Join-Path $env:TEMP 'minifeed-app.log')
 ```
 

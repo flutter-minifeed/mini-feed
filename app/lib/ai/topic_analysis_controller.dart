@@ -65,7 +65,7 @@ class TopicAnalysisController extends ChangeNotifier {
       return;
     }
     _status = TopicAnalysisStatus.analyzing;
-    appLogger.d('topic.analysis start');
+    log.d('topic.analysis start');
     final request = (requestId: _revision, input: input);
     _pending = request;
     // 로드와 이전 추론의 대기 시간도 화면의 5초 제한에 포함한다.
@@ -127,12 +127,12 @@ class TopicAnalysisController extends ChangeNotifier {
       final analysis = reply.analysis;
       if (analysis == null) {
         _status = TopicAnalysisStatus.failed;
-        appLogger.e('topic.analysis result=failed cause=model');
+        log.e('topic.analysis result=failed cause=model');
       } else {
         _lastResult = analysis;
         _completedInput = active.input;
         _status = TopicAnalysisStatus.ready;
-        appLogger.i('topic.analysis result=ready');
+        log.i('topic.analysis result=ready');
       }
       notifyListeners();
     }
@@ -144,7 +144,7 @@ class TopicAnalysisController extends ChangeNotifier {
     _pending = null;
     _retireWorker();
     _status = TopicAnalysisStatus.timedOut;
-    appLogger.w('topic.analysis result=timedOut');
+    log.w('topic.analysis result=timedOut');
     notifyListeners();
   }
 
@@ -153,7 +153,7 @@ class TopicAnalysisController extends ChangeNotifier {
     _deadline?.cancel();
     if (!_disposed && _status == TopicAnalysisStatus.analyzing) {
       _status = TopicAnalysisStatus.failed;
-      appLogger.e('topic.analysis result=failed cause=worker');
+      log.e('topic.analysis result=failed cause=worker');
       notifyListeners();
     }
   }

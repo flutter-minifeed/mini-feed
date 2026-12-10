@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 
@@ -58,7 +58,7 @@ class WriteViewModelImpl extends ChangeNotifier implements WriteViewModel {
     final result = Completer<Post?>();
     _pendingResult = result;
     _status = WriteStatus.saving;
-    appLogger.d('post.publish start');
+    log.d('post.publish start');
     _timer = Timer(_saveTimeout, () {
       _finish(attempt, WriteStatus.timedOut);
     });
@@ -92,9 +92,9 @@ class WriteViewModelImpl extends ChangeNotifier implements WriteViewModel {
     final message = 'post.publish result=${status.name}';
     switch (status) {
       case WriteStatus.succeeded:
-        appLogger.i(message);
+        log.i(message);
       case WriteStatus.timedOut || WriteStatus.tooLarge:
-        appLogger.w(message);
+        log.w(message);
       case WriteStatus.failed:
         logAppFailure('post.publish', error);
       case WriteStatus.idle || WriteStatus.saving:

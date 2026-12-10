@@ -120,7 +120,7 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<_DetailData?> _load(RepositoryScope repositories) async {
     final generation = ++_loadGeneration;
     final elapsed = Stopwatch()..start();
-    appLogger.d('detail.load start');
+    log.d('detail.load start');
     // 늦게 끝난 이전 읽기가 최신 결과의 상태나 재확인 예약을 덮어쓰지 않게 한다.
     bool isLatest() => mounted && generation == _loadGeneration;
     final shown = _shown;
@@ -129,11 +129,11 @@ class _DetailScreenState extends State<DetailScreen> {
       if (isLatest()) {
         _shown = result;
         if (result == null) {
-          appLogger.i('detail.load result=missing');
+          log.i('detail.load result=missing');
         } else {
           final comments = result.comments;
           final availability = comments == null ? 'unavailable' : 'available';
-          appLogger.i(
+          log.i(
             'detail.load result=loaded comments=$availability '
             'commentCount=${comments?.length ?? 0} elapsedMs=${elapsed.elapsedMilliseconds}',
           );
@@ -200,7 +200,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final post = read.post;
     if (isLatest()) {
       final source = read.fromCache ? 'cache' : 'server';
-      appLogger.d('detail.post source=$source');
+      log.d('detail.post source=$source');
     }
     // 출처는 글을 읽은 시점 기준이다. 댓글을 서버에서 읽었어도 글이 캐시에서 왔으면 캐시 값이다.
     if (ticket != null) {

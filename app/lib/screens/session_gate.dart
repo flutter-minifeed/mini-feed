@@ -47,7 +47,7 @@ class _SessionGateState extends State<SessionGate> {
     if (_busy) return;
     final attempt = ++_attempt;
     final elapsed = Stopwatch()..start();
-    appLogger.d('session.start');
+    log.d('session.start');
     setState(() {
       _busy = true;
       _failure = null;
@@ -56,7 +56,7 @@ class _SessionGateState extends State<SessionGate> {
     _timer = Timer(widget.waitLimit, () {
       if (!_active(attempt)) return;
       ++_attempt; // 늦은 응답은 화면에 적용하지 않는다.
-      appLogger.w(
+      log.w(
         'session.finish result=timedOut elapsedMs=${elapsed.elapsedMilliseconds}',
       );
       setState(() {
@@ -81,7 +81,7 @@ class _SessionGateState extends State<SessionGate> {
         _session = session;
         _busy = false;
       });
-      appLogger.i(
+      log.i(
         'session.finish result=ready elapsedMs=${elapsed.elapsedMilliseconds}',
       );
     } catch (error) {
@@ -96,9 +96,9 @@ class _SessionGateState extends State<SessionGate> {
       });
       final message = 'session.finish result=failed cause=${failure.name}';
       if (failure == SessionFailure.offline) {
-        appLogger.w(message);
+        log.w(message);
       } else {
-        appLogger.e(message);
+        log.e(message);
       }
     }
   }

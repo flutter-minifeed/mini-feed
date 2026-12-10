@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:math' show Random, max;
 
 import 'package:flutter/foundation.dart';
 
@@ -99,7 +99,7 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     final request = _requestFor(postId, body);
     final attempt = (number: ++_attempts, request: request);
     _latest[postId] = attempt;
-    appLogger.d('comment.send start');
+    log.d('comment.send start');
     _timers[postId] = Timer(_sendTimeout, () {
       _timers.remove(postId);
       _emit(postId, body, CommentResult.timedOut);
@@ -192,13 +192,13 @@ class CommentViewModelImpl extends ChangeNotifier implements CommentViewModel {
     final message = 'comment.send result=${result.name}';
     switch (result) {
       case CommentResult.sent:
-        appLogger.i(message);
+        log.i(message);
       case CommentResult.failed:
         logAppFailure('comment.send', error);
       case CommentResult.timedOut ||
           CommentResult.offline ||
           CommentResult.deleted:
-        appLogger.w(message);
+        log.w(message);
     }
     _events.add((postId: postId, body: body, result: result));
     notifyListeners();

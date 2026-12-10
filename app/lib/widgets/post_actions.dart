@@ -68,14 +68,14 @@ class _DeleteDialogState extends State<_DeleteDialog> {
 
   Future<void> _delete() async {
     if (_sending) return;
-    appLogger.d('post.delete start');
+    log.d('post.delete start');
     setState(() {
       _sending = true;
       _failed = false;
     });
     try {
       final deleted = await widget.deletePost();
-      appLogger.i('post.delete result=${deleted ? 'succeeded' : 'missing'}');
+      log.i('post.delete result=${deleted ? 'succeeded' : 'missing'}');
       if (mounted) Navigator.pop(context, deleted);
     } catch (error) {
       logAppFailure('post.delete', error);
