@@ -1,0 +1,39 @@
+2026-12-10 16:00:22.935 [DEBUG] feed.firstPage start
+2026-12-10 16:00:26.851 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=3924
+2026-12-10 16:00:28.768 [DEBUG] detail.load start
+2026-12-10 16:00:29.149 [DEBUG] detail.post source=server
+2026-12-10 16:00:29.154 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=385
+2026-12-10 16:00:31.320 [DEBUG] comment.send start
+2026-12-10 16:00:38.983 [DEBUG] detail.load start
+2026-12-10 16:00:39.239 [DEBUG] detail.post source=server
+2026-12-10 16:00:39.240 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=257
+2026-12-10 16:00:41.326 [WARNING] comment.send result=timedOut
+2026-12-10 16:00:44.108 [INFO] comment.send result=sent
+2026-12-10 16:00:48.851 [DEBUG] comment.send start
+2026-12-10 16:00:49.247 [DEBUG] detail.load start
+2026-12-10 16:00:51.650 [ERROR] comment.send result=failed cause=permissionDenied
+2026-12-10 16:00:53.604 [DEBUG] detail.post source=server
+2026-12-10 16:00:53.628 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=4381
+All tests passed.
+
+flutter drive exit=0
+Firestore REST · 실행 종료 직후
+{
+  "posts": 45,
+  "fixtures": {
+    "fixture-44": {
+      "exists": true,
+      "commentCount": "1",
+      "likeCount": "0",
+      "comments": 1,
+      "likes": 0
+    },
+    "fixture-45": {
+      "exists": true,
+      "commentCount": "2",
+      "likeCount": "0",
+      "comments": 2,
+      "likes": 0
+    }
+  }
+}

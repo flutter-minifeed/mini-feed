@@ -27,6 +27,8 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 | 검사 이름 | 직접 재현할 순서와 실제 관찰값 | 기기별 증거 |
 | --- | --- | --- |
 | `feed_server` | 첫 피드 → 다른 익명 세션이 글 1건 게시 → 당겨서 새로고침 → ‘새 글 1개’ 선택 → 본문 선택 → 뒤로 → 마지막 글에서 글쓰기 취소. 두 기기 모두 45개를 20·20·5건으로 읽었고, 새 글을 선택하면 상세에 같은 본문과 ‘댓글 0’이 표시됐다. 종료 시 서버 글 46건. | [S23 새 글 알림](screenshots/issue-30/2026-12-10/s23/feed_server/02_new_posts_chip.png) · [로그](screenshots/issue-30/2026-12-10/s23/feed_server/trace.txt) / [에뮬레이터 새 글 적용](screenshots/issue-30/2026-12-10/avd/feed_server/03_new_posts_applied.png) · [로그](screenshots/issue-30/2026-12-10/avd/feed_server/trace.txt) |
+| `offline` | Firestore 연결 끊기 → 당겨서 새로고침 → 다른 세션에서 글 1건 추가 → 재연결. 두 기기 모두 기존 20건과 오프라인 안내를 유지했고 복구 후 ‘새 글 1개’가 떴다. 상세에서는 연결을 끊자 댓글을 읽거나 입력할 수 없었고 복구하자 기존 댓글 2건과 입력칸이 돌아왔다. | [S23 오프라인 상세](screenshots/issue-30/2026-12-10/s23/offline/03_detail_offline.png) · [로그](screenshots/issue-30/2026-12-10/s23/offline/trace.txt) / [에뮬레이터 복구 상세](screenshots/issue-30/2026-12-10/avd/offline/04_detail_reconnected.png) · [로그](screenshots/issue-30/2026-12-10/avd/offline/trace.txt) |
+| `comment_failure` | ‘게시글 44’에서 댓글 전송 → 저장 12초 지연 → 새 초안 입력 → 첫 댓글 저장 → 쓰기 거부 규칙에서 다른 댓글 전송. 두 기기에서 시간 초과 안내 때 서버 0건, 늦게 성공한 뒤 1건, 거부 후에도 1건이었다. 새 초안과 거부된 입력이 각각 입력칸에 남았다. | [S23 시간 초과](screenshots/issue-30/2026-12-10/s23/comment_failure/09_send_timeout.png) · [로그](screenshots/issue-30/2026-12-10/s23/comment_failure/trace.txt) / [에뮬레이터 권한 거부](screenshots/issue-30/2026-12-10/avd/comment_failure/08_send_failed.png) · [로그](screenshots/issue-30/2026-12-10/avd/comment_failure/trace.txt) |
 
 | 실행 환경 | 확보한 기록 |
 | --- | --- |
@@ -88,7 +90,7 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기기 | 담당 | 모델 · Android/API | 설치 및 피드 진입 | 한국어 입력·화면 잘림 | 실패·오프라인 | 증거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | sxngwxn | — | 미실행 | 미실행 | 미실행 | — |
+| A | sxngwxn | Galaxy S23 Ultra · Android 16 / API 36 | 검증 APK 설치·서버 피드 진입 | 시스템 한글 키보드·화면 잘림 미측정 | Firestore 연결 차단 시 캐시 유지, 복구 후 댓글 2건·입력칸 확인 | [실기기 화면과 로그](screenshots/issue-30/2026-12-10/s23) |
 | B | titanfall7274 | — | 미실행 | 미실행 | 미실행 | — |
 | C | gunzzzang | — | 미실행 | 미실행 | 미실행 | — |
 | D | UTORY4624 | Galaxy S25 Ultra · Android 17 / API 37 | 새 설치·익명 로그인·피드 확인 | 글쓰기·댓글 한글 키보드 위 입력란·버튼 확인 | 오프라인 표시·쓰기 실패·복구 확인 | [기기 D 상세][device-d] |
