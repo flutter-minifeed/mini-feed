@@ -1,10 +1,32 @@
 # #30 전체 기능 회귀·성능 검증
 
-팀 내부 검증 기록 · 2026-12-10 Galaxy S23 Ultra 상세 댓글 회귀 결과 반영
+팀 내부 검증 기록 · 2026-12-10 Galaxy S23 Ultra와 Android 15 에뮬레이터 재실행
 
 MP3 기능 검증과 제출 증거는 [#25](https://github.com/flutter-minifeed/mini-feed/issues/25), ZIP 재현과 LMS 업로드는 [#31](https://github.com/flutter-minifeed/mini-feed/issues/31)에서 정리한다. 이 문서는 [#30](https://github.com/flutter-minifeed/mini-feed/issues/30)의 공통 실행본, 기기별 결과, 측정값을 모으는 데 쓴다.
 
 ## 최종 검증 실행 순서
+
+디버그 앱에서 한 조작을 추적할 때는 기기 시각과 작업 이름을 함께 본다. 예를 들어 댓글 전송은 `[DEBUG] comment.send start`에서 시작한다. 서버 저장이 확인되면 `[INFO] comment.send result=sent`, 응답이 10초를 넘으면 `[WARNING] comment.send result=timedOut`, 서버 규칙이 쓰기를 거부하면 `[ERROR] comment.send result=failed cause=permissionDenied`가 기대값이다. 시간 초과 뒤 늦게 저장되면 같은 전송에서 WARNING 다음에 INFO가 올 수 있다. 그때는 상세에 추가된 댓글 행, 입력칸의 새 초안, 서버의 댓글 문서 수를 함께 대조한다.
+
+### S23·Android 15에서 같은 검사 실행하기
+
+2026-12-10에 `5036255bece4d16684f91ee0faf89dfdec67930b`의 앱과 통합 테스트를 사용했다. 기기 A는 Galaxy S23 Ultra(Android 16/API 36, 무선 ADB), 가상 기기는 Android 15/API 35(x86_64)다. Flutter 3.47.5, Dart 3.13.4, 앱 1.0.0+1 디버그 빌드다. 기존 설치와 구분하려고 검증 복사본의 Android 패키지 이름을 `com.minifeed.pr117qa`로 지정하고 그 이름에 맞는 로컬 데모 설정을 사용했다.
+
+1. [README의 피드 조회 확인 절차](../README.md#13-피드-조회-확인)에 따라 로컬 Auth·Firestore를 실행하고 검사할 기기에 8080·9099 포트를 연결한다. `adb devices -l`에서 S23과 에뮬레이터에 서로 다른 ID가 표시된다.
+2. **기기·검사를 바꿀 때마다** 기본 `firestore.rules`를 다시 적용하고 `seed-repository-fixtures.mjs`로 합성 글 45개를 준비한다. 이 스크립트는 로컬 데모의 기존 데이터를 지운다. 쓰기 거부 검사 뒤에는 로컬 Firebase를 종료했다가 다시 시작하면 기본 규칙이 적용된다.
+3. 아래 명령은 `app`에서 실행한다. `$device`에 검사할 기기 ID를 넣는다. `$case`에는 결과 표의 검사 이름을 넣는다. `MINIFEED_TEST_ARTIFACTS`에는 화면 캡처가, `drive.log`에는 같은 실행의 앱 로그와 테스트 종료 결과가 저장된다.
+
+```powershell
+$case = 'feed_server'
+$out = Join-Path $env:TEMP ("minifeed-" + $case + "-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $out | Out-Null
+$env:MINIFEED_TEST_ARTIFACTS = $out
+flutter drive --no-pub --driver test_driver/feed_integration.dart --target "integration_test/${case}_device_test.dart" -d $device 2>&1 | Tee-Object -FilePath "$out/drive.log"
+```
+
+| 검사 이름 | 직접 재현할 순서와 실제 관찰값 | 기기별 증거 |
+| --- | --- | --- |
+| `feed_server` | 첫 피드 → 다른 익명 세션이 글 1건 게시 → 당겨서 새로고침 → ‘새 글 1개’ 선택 → 본문 선택 → 뒤로 → 마지막 글에서 글쓰기 취소. 두 기기 모두 45개를 20·20·5건으로 읽었고, 새 글을 선택하면 상세에 같은 본문과 ‘댓글 0’이 표시됐다. 종료 시 서버 글 46건. | [S23 새 글 알림](screenshots/issue-30/2026-12-10/s23/feed_server/02_new_posts_chip.png) · [로그](screenshots/issue-30/2026-12-10/s23/feed_server/trace.txt) / [에뮬레이터 새 글 적용](screenshots/issue-30/2026-12-10/avd/feed_server/03_new_posts_applied.png) · [로그](screenshots/issue-30/2026-12-10/avd/feed_server/trace.txt) |
 
 | 실행 환경 | 확보한 기록 |
 | --- | --- |

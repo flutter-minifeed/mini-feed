@@ -1,0 +1,35 @@
+2026-12-10 15:52:08.082 [DEBUG] feed.firstPage start
+2026-12-10 15:52:09.274 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=1193
+2026-12-10 15:52:10.596 [DEBUG] feed.refresh start
+2026-12-10 15:52:11.324 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=728
+2026-12-10 15:52:11.974 [INFO] feed.newPosts result=shown count=1
+2026-12-10 15:52:12.310 [DEBUG] detail.load start
+2026-12-10 15:52:12.589 [DEBUG] detail.post source=server
+2026-12-10 15:52:12.590 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=280
+2026-12-10 15:52:14.144 [DEBUG] feed.nextPage start
+2026-12-10 15:52:14.784 [INFO] feed.nextPage result=loaded source=server count=20 elapsedMs=639
+2026-12-10 15:52:15.191 [DEBUG] feed.nextPage start
+2026-12-10 15:52:15.492 [INFO] feed.nextPage result=loaded source=server count=5 elapsedMs=300
+All tests passed.
+
+flutter drive exit=0
+Firestore REST · 실행 종료 직후
+{
+  "posts": 46,
+  "fixtures": {
+    "fixture-44": {
+      "exists": true,
+      "commentCount": "0",
+      "likeCount": "0",
+      "comments": 0,
+      "likes": 0
+    },
+    "fixture-45": {
+      "exists": true,
+      "commentCount": "2",
+      "likeCount": "0",
+      "comments": 2,
+      "likes": 0
+    }
+  }
+}
