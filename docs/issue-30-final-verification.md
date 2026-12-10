@@ -10,7 +10,7 @@ MP3 기능 검증과 제출 증거는 [#25](https://github.com/flutter-minifeed/
 
 ### S23·Android 15에서 같은 검사 실행하기
 
-2026-12-10에 `5036255bece4d16684f91ee0faf89dfdec67930b`의 앱과 통합 테스트를 사용했다. 기기 A는 Galaxy S23 Ultra(Android 16/API 36, 무선 ADB), 가상 기기는 Android 15/API 35(x86_64)다. Flutter 3.47.5, Dart 3.13.4, 앱 1.0.0+1 디버그 빌드다. 기존 설치와 구분하려고 검증 복사본의 Android 패키지 이름을 `com.minifeed.pr117qa`로 지정하고 그 이름에 맞는 로컬 데모 설정을 사용했다.
+2026-12-10에 `5036255bece4d16684f91ee0faf89dfdec67930b`의 앱과 통합 테스트를 사용했다. 기기 B는 Galaxy S23 Ultra(Android 16/API 36, 무선 ADB), 가상 기기는 Android 15/API 35(x86_64)다. Flutter 3.47.5, Dart 3.13.4, 앱 1.0.0+1 디버그 빌드다. 기존 설치와 구분하려고 검증 복사본의 Android 패키지 이름을 `com.minifeed.pr117qa`로 지정하고 그 이름에 맞는 로컬 데모 설정을 사용했다.
 
 1. [README의 피드 조회 확인 절차](../README.md#13-피드-조회-확인)에 따라 로컬 Auth·Firestore를 실행하고 검사할 기기에 8080·9099 포트를 연결한다. `adb devices -l`에서 S23과 에뮬레이터에 서로 다른 ID가 표시된다.
 2. **기기·검사를 바꿀 때마다** 기본 `firestore.rules`를 다시 적용하고 `seed-repository-fixtures.mjs`로 합성 글 45개를 준비한다. 이 스크립트는 로컬 데모의 기존 데이터를 지운다. 쓰기 거부 검사 뒤에는 로컬 Firebase를 종료했다가 다시 시작하면 기본 규칙이 적용된다.
@@ -101,7 +101,7 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기록 항목 | 값 |
 | --- | --- |
-| 이번 기기 A·에뮬레이터 실행본 | `5036255` · 1.0.0+1 · Flutter 3.47.5 / Dart 3.13.4. 팀 전체 공통 커밋은 미확정 |
+| 이번 기기 B·에뮬레이터 실행본 | `5036255` · 1.0.0+1 · Flutter 3.47.5 / Dart 3.13.4. 팀 전체 공통 커밋은 미확정 |
 | 초기 데이터 · Firebase 환경 · 네트워크 | 기능별 합성 글 45개 · 로컬 Auth·Firestore · ADB 포트 연결 |
 | 검사 일시 · 결과 취합 | 2026-12-10 · sxngwxn |
 
@@ -109,8 +109,8 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기기 | 담당 | 모델 · Android/API | 설치 및 피드 진입 | 한국어 입력·화면 잘림 | 실패·오프라인 | 증거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | sxngwxn | Galaxy S23 Ultra · Android 16 / API 36 | 검증 APK 설치·서버 피드 진입 | 삼성 키보드에서 ㅎ·ㅏ·ㄴ·ㄱ·ㅡ·ㄹ을 눌러 글과 댓글에 ‘한글’을 조합했다. 키보드 위에 입력칸과 전송 버튼이 보였다. 댓글 전송 후 입력칸이 비고 화면과 서버에 ‘한글’ 댓글이 1건 남았다. | Firestore 연결 차단 시 캐시 유지, 복구 후 댓글 2건·입력칸 확인 | [한글 글쓰기](screenshots/issue-30/2026-12-10/metrics/s23-hangul-compose.png) · [댓글 전송 전](screenshots/issue-30/2026-12-10/metrics/s23-hangul-comment.png) · [전송 후](screenshots/issue-30/2026-12-10/metrics/s23-hangul-saved.png) · [앱 로그·서버 조회](screenshots/issue-30/2026-12-10/metrics/s23-hangul-trace.txt) |
-| B | titanfall7274 | — | 미실행 | 미실행 | 미실행 | — |
+| A | sxngwxn | — | 결과 미등록 | 결과 미등록 | 결과 미등록 | — |
+| B | titanfall7274 | Galaxy S23 Ultra · Android 16 / API 36 | 검증 APK 설치·서버 피드 진입 | 삼성 키보드에서 ㅎ·ㅏ·ㄴ·ㄱ·ㅡ·ㄹ을 눌러 글과 댓글에 ‘한글’을 조합했다. 키보드 위에 입력칸과 전송 버튼이 보였다. 댓글 전송 후 입력칸이 비고 화면과 서버에 ‘한글’ 댓글이 1건 남았다. | Firestore 연결 차단 시 캐시 유지, 복구 후 댓글 2건·입력칸 확인 | [한글 글쓰기](screenshots/issue-30/2026-12-10/metrics/s23-hangul-compose.png) · [댓글 전송 전](screenshots/issue-30/2026-12-10/metrics/s23-hangul-comment.png) · [전송 후](screenshots/issue-30/2026-12-10/metrics/s23-hangul-saved.png) · [앱 로그·서버 조회](screenshots/issue-30/2026-12-10/metrics/s23-hangul-trace.txt) |
 | C | gunzzzang | — | 미실행 | 미실행 | 미실행 | — |
 | D | UTORY4624 | Galaxy S25 Ultra · Android 17 / API 37 | 새 설치·익명 로그인·피드 확인 | 글쓰기·댓글 한글 키보드 위 입력란·버튼 확인 | 오프라인 표시·쓰기 실패·복구 확인 | [기기 D 상세][device-d] |
 
@@ -122,8 +122,8 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기기 | 1회 | 2회 | 3회 | 4회 | 5회 | 조건 · 판정 · 증거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | 3,265 ms | 3,017 ms | 2,994 ms | 2,977 ms | 2,864 ms | Galaxy S23 Ultra, 로컬 Firebase, 글 50개, 3초 이내 **3/5회**. 1·2회 목표 초과. [CSV](screenshots/issue-30/2026-12-10/metrics/s23-t53.csv) · [기기 로그](screenshots/issue-30/2026-12-10/metrics/s23-t53-trace.txt) |
-| B | — | — | — | — | — | — |
+| A | — | — | — | — | — | — |
+| B | 3,265 ms | 3,017 ms | 2,994 ms | 2,977 ms | 2,864 ms | Galaxy S23 Ultra, 로컬 Firebase, 글 50개, 3초 이내 **3/5회**. 1·2회 목표 초과. [CSV](screenshots/issue-30/2026-12-10/metrics/s23-t53.csv) · [기기 로그](screenshots/issue-30/2026-12-10/metrics/s23-t53-trace.txt) |
 | C | — | — | — | — | — | — |
 | D | 2,439 ms | 2,469 ms | 2,392 ms | 2,346 ms | 2,403 ms | 로컬 Firebase, 글 50개, 매회 앱 강제 종료 · 5/5 통과, 평균 2,409.8 ms · [CSV](screenshots/issue-30/device-d/t53.csv) · [시작·첫 카드 로그](screenshots/issue-30/device-d/t53-markers.txt) |
 
@@ -173,7 +173,7 @@ adb -s $device logcat -b main -d -v monotonic -v usec -s QA117Bench:I flutter:I 
 | --- | --- | --- | --- |
 | T54 에뮬레이터 → 에뮬레이터 | 10회 중 9회 이상 5초 이내 | A 게시 후 B가 새로고침한 순간부터 글 표시까지 | Android 15 에뮬레이터 두 대에서 9/10회 본문 표시 프레임 확인. 5번째 시도는 새 글 알림 터치 뒤 앱이 응답하지 않아 표시 시간을 얻지 못했다. [응답 없음 화면](screenshots/issue-30/2026-12-10/local/t54-reader-05-anr.png) · [Android 로그](screenshots/issue-30/2026-12-10/local/t54-recovery.txt). 5초 이내 **0/10회**, 기준(9/10회) **미달**. 프레임을 확인한 9회의 최소 12.330초, 중앙값 18.738초, 최대 36.934초. [회차별 CSV](screenshots/issue-30/2026-12-10/local/t54.csv) · [앱·프레임 로그](screenshots/issue-30/2026-12-10/local/t54.txt) |
 | T54 에뮬레이터 → S23 Ultra | 10회 중 9회 이상 5초 이내 | Android 15에서 게시 → Android 16 실기기에서 당기기 → 새 글 알림 → 해당 본문 첫 표시 프레임 | 10회 모두 표시. 5초 이내 **10/10회**, 목표(9/10회) **충족**. 최소 1.394초, 중앙값 1.497초, 최대 1.806초. [회차별 CSV](screenshots/issue-30/2026-12-10/s23-t54/t54.csv) · [실행 로그](screenshots/issue-30/2026-12-10/s23-t54/t54.txt) · [S23 1회](screenshots/issue-30/2026-12-10/s23-t54/s23-01.png) · [S23 10회](screenshots/issue-30/2026-12-10/s23-t54/s23-10.png) |
-| T55 좋아요·댓글 반응 | 각각 10회, 화면 반영 20회 모두 1초 이내 | 버튼 조작부터 화면 반영까지. 서버 응답은 별도로 기록 | A 화면 반영 **20/20 통과** · 좋아요 39.532~56.740 ms, 댓글 193.269~431.964 ms · [S23 CSV](screenshots/issue-30/2026-12-10/metrics/s23-t55.csv) · [로그](screenshots/issue-30/2026-12-10/metrics/s23-t55-trace.txt). D 화면 반영 20/20 통과 · 좋아요 52.923~121.190 ms, 댓글 240.467~354.837 ms · [S25 CSV](screenshots/issue-30/device-d/t55.csv) |
+| T55 좋아요·댓글 반응 | 각각 10회, 화면 반영 20회 모두 1초 이내 | 버튼 조작부터 화면 반영까지. 서버 응답은 별도로 기록 | B 화면 반영 **20/20 통과** · 좋아요 39.532~56.740 ms, 댓글 193.269~431.964 ms · [S23 CSV](screenshots/issue-30/2026-12-10/metrics/s23-t55.csv) · [로그](screenshots/issue-30/2026-12-10/metrics/s23-t55-trace.txt). D 화면 반영 20/20 통과 · 좋아요 52.923~121.190 ms, 댓글 240.467~354.837 ms · [S25 CSV](screenshots/issue-30/device-d/t55.csv) |
 
 에뮬레이터 두 대의 수치는 한 PC에서 Android 디버그 에뮬레이터 두 대와 로컬 Firebase를 함께 실행한 결과다. 본문이 표시된 9회에서 읽기 앱의 새로고침 시작→서버 조회 결과 로그는 10.073~29.118초, 새 글 알림 처리→본문 표시 프레임은 0.643~3.779초였다. 앱에서 잰 조회 구간에는 기기와 서버의 대기 시간이 모두 포함된다. 읽기 에뮬레이터를 종료하고 같은 프레임 측정 코드를 S23 Ultra에서 실행한 회차에서는 새로고침 시작→조회 결과 로그가 0.449~0.809초였다. S23은 무선 ADB로 연결했고 두 회차 모두 로컬 Firebase를 사용했다. 읽기 기기와 PC의 에뮬레이터 부하가 함께 달라졌다.
 
@@ -289,7 +289,7 @@ N1 1~5회(초) / 시작·종료 기준:
 - `flutter test --no-pub --reporter expanded`는 349개가 통과했고 1개를 건너뛰었다.
 - `tests/firestore`에서 로컬 Firestore 에뮬레이터로 `npm test`를 실행했다. 172개 통과, 실패·건너뜀 0개.
 - 기기 D의 기준 `90f2e73`에서는 정적 분석 문제 0건, Flutter 352개 통과·1개 건너뜀, Firestore 규칙 182개 통과다. Chrome 저장소 검사는 40개 통과·1개 실패였다. 재연결 뒤 신고 응답이 8초 안에 확인되지 않았고 S25에서는 접수와 저장 한 건을 확인했다. [D 검사 원본](screenshots/issue-30/device-d/verification-log.txt)
-- A의 로컬 Firebase 실행 결과는 위 기기별 기록에 반영했다.
+- B의 로컬 Firebase 실행 결과는 위 기기별 기록에 반영했다.
 
 ## Android 15 에뮬레이터 예비 검증 · 2026-12-07
 
