@@ -7,20 +7,22 @@ import '../models/report_reason.dart';
 import '../repository/report/report_repository.dart';
 import '../viewmodels/report_view_model.dart';
 
-Future<void> showReportSheet(
+/// Returns true if the server confirmed that the reported post was deleted.
+Future<bool> showReportSheet(
   BuildContext context, {
   required String postId,
   required ReportRepository repository,
 }) async {
   FocusManager.instance.primaryFocus?.unfocus();
-  final saved = await showModalBottomSheet<bool>(
+  final status = await showModalBottomSheet<ReportStatus>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     builder: (_) => _ReportSheet(postId: postId, repository: repository),
   );
-  if (saved != true || !context.mounted) return;
+  if (status == ReportStatus.postDeleted) return true;
+  if (status != ReportStatus.succeeded || !context.mounted) return false;
 
   await showDialog<void>(
     context: context,
@@ -39,6 +41,7 @@ Future<void> showReportSheet(
       ],
     ),
   );
+  return false;
 }
 
 class _ReportSheet extends StatefulWidget {
@@ -63,7 +66,7 @@ class _ReportSheetState extends State<_ReportSheet> {
     _viewModel = ReportViewModel(
       repository: widget.repository,
       postId: widget.postId,
-    )..addListener(_closeAfterSave);
+    )..addListener(_closeAfterSubmission);
   }
 
   void _selectReason(ReportReason? value) {
@@ -88,11 +91,13 @@ class _ReportSheetState extends State<_ReportSheet> {
     );
   }
 
-  void _closeAfterSave() {
-    if (_viewModel.status == ReportStatus.succeeded &&
+  void _closeAfterSubmission() {
+    final status = _viewModel.status;
+    if ((status == ReportStatus.succeeded ||
+            status == ReportStatus.postDeleted) &&
         mounted &&
         ModalRoute.isCurrentOf(context) == true) {
-      Navigator.pop(context, true);
+      Navigator.pop(context, status);
     }
   }
 

@@ -40,10 +40,15 @@ Future<bool> handlePostMenu(
   if (!context.mounted || action == null) return false;
   if (action == PostAction.report) {
     final repository = RepositoryScope.of(context).reportRepository;
-    if (repository != null) {
-      await showReportSheet(context, postId: postId, repository: repository);
-    }
-    return false;
+    if (repository == null) return false;
+    final deleted = await showReportSheet(
+      context,
+      postId: postId,
+      repository: repository,
+    );
+    if (!deleted || !context.mounted) return false;
+    await showDeletedPostNotice(context);
+    return true;
   }
   final deleted = await showDialog<bool>(
     context: context,
