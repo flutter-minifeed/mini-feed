@@ -57,6 +57,35 @@ Future<void> _submit(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('신고 시간 초과 뒤 고친 초안은 늦은 접수 후에도 다시 보낼 수 있다', (tester) async {
+    // given
+    final reports = _Reports();
+    await _openSheet(tester, reports);
+    await _select(tester, '스팸 · 도배');
+    await _submit(tester);
+    await tester.pump(const Duration(seconds: 10));
+    await _select(tester, '기타');
+    await tester.enterText(_input, '새 설명');
+
+    // when
+    reports.pending.single.complete();
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('신고가 접수됐어요'), findsNothing);
+    expect(tester.widget<TextField>(_input).controller!.text, '새 설명');
+    await _submit(tester);
+    expect(reports.requests, hasLength(2));
+    expect(reports.requests.last, (
+      postId: 'post-a',
+      reason: ReportReason.other,
+      detail: '새 설명',
+    ));
+    reports.pending.last.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('신고가 접수됐어요'), findsOneWidget);
+  });
+
   testWidgets('사유 다섯 개가 보이고 선택 전에는 전송할 수 없다', (tester) async {
     // given
     final reports = _Reports();

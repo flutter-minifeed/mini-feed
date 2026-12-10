@@ -67,9 +67,13 @@ class ReportViewModel extends ChangeNotifier {
     _latestAttempt = null;
     if (!attempt.isCompleted) {
       attempt.complete(status);
-    } else if (status != ReportStatus.succeeded &&
-        status != ReportStatus.postDeleted) {
-      return;
+    } else if (status != ReportStatus.postDeleted) {
+      // 사유나 설명을 고치면 clearFailure가 timedOut을 idle로 바꾼다.
+      // 글 삭제는 계속 알리고, 늦은 접수는 전송 당시 초안을 기다리는 동안만 알린다.
+      if (status != ReportStatus.succeeded ||
+          _status != ReportStatus.timedOut) {
+        return;
+      }
     }
     _setStatus(status);
   }
