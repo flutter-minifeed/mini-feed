@@ -122,6 +122,25 @@ void _expectHeart(
 }
 
 void main() {
+  testWidgets('피드의 오프라인 좋아요를 재전송할 때 글이 삭제됐으면 카드를 제거한다', (tester) async {
+    // given
+    final app = await _pumpFeed(tester);
+    app.likes.error = const OfflineException();
+    await tester.tap(_like);
+    await tester.pumpAndSettle();
+    _expectHeart(tester, liked: true, count: 4);
+
+    // when
+    app.posts.posts.removeWhere((post) => post.id == _postId);
+    app.likes.error = null;
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    // then
+    expect(find.text('삭제된 글이라 좋아요를 반영하지 못했어요.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('body-$_postId')), findsNothing);
+  });
+
   testWidgets('상세에서 좋아요 전송 중 글이 삭제되면 안내를 닫은 뒤 피드에서 제거한다', (tester) async {
     // given
     final app = await _pumpFeed(tester);

@@ -85,13 +85,12 @@ void main() {
     await connection.restore();
     await waitFor(tester, find.text(_deleted));
 
-    // then: 누르기 전 상태로 돌아가며 삭제를 알리고, 지운 글에 좋아요를 남기지 않는다.
+    // then: 삭제 안내와 함께 피드에서 해당 카드를 제거하고 서버에 좋아요를 남기지 않는다.
     expect(find.text(_deleted), findsOneWidget);
-    expect(_heart('fixture-44', Icons.favorite_border), findsOneWidget);
-    expect(_count('fixture-44', '0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('body-fixture-44')), findsNothing);
     expect(await emulatorDocument(myLike44), isNull);
     await binding.takeScreenshot('03_deleted_restored');
-    debugPrint('[#19] leave detail -> post deleted -> restored');
+    debugPrint('[#19] 삭제된 글의 카드를 피드에서 제거함');
 
     // when: 연결을 끊고 다른 글의 하트를 누른다.
     await connection.cut();

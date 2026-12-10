@@ -321,11 +321,12 @@ class _FeedScreenState extends State<FeedScreen> {
     if (!mounted) return;
     final deleted = failure.reason == LikeFailure.deleted;
     final detail = _detailRoute;
+    if (deleted) _removePost(_repository!, failure.post.id);
     if (deleted &&
         detail != null &&
         detail.isCurrent &&
         detail.settings.name == '/posts/${failure.post.id}') {
-      unawaited(_leaveMissingDetail(detail, failure.post.id));
+      unawaited(_leaveMissingDetail(detail));
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
@@ -354,14 +355,9 @@ class _FeedScreenState extends State<FeedScreen> {
     );
   }
 
-  Future<void> _leaveMissingDetail(
-    MaterialPageRoute<void> detail,
-    String id,
-  ) async {
-    final repository = _repository!;
+  Future<void> _leaveMissingDetail(MaterialPageRoute<void> detail) async {
     await showDeletedPostNotice(context);
     if (!mounted || !detail.isCurrent) return;
-    _removePost(repository, id);
     Navigator.of(context).pop();
   }
 
