@@ -111,7 +111,7 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기기 | 담당 | 모델 · Android/API | 설치 및 피드 진입 | 한국어 입력·화면 잘림 | 실패·오프라인 | 증거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | sxngwxn | Galaxy S23 Ultra · Android 16 / API 36 | 검증 APK 설치·서버 피드 진입 | 삼성 키보드로 ‘한글’을 조합해 게시. 글쓰기의 게시 버튼, 댓글의 영문 초안과 전송 버튼이 키보드 위에 보였다. 시스템 키보드로 한글 댓글 조합은 ADB 연결 종료로 미확인 | Firestore 연결 차단 시 캐시 유지, 복구 후 댓글 2건·입력칸 확인 | [한글 글쓰기](screenshots/issue-30/2026-12-10/metrics/s23-hangul-compose.png) · [댓글 입력](screenshots/issue-30/2026-12-10/pair/s23-comment-input.png) · [실기기 로그](screenshots/issue-30/2026-12-10/s23) |
+| A | sxngwxn | Galaxy S23 Ultra · Android 16 / API 36 | 검증 APK 설치·서버 피드 진입 | 삼성 키보드에서 ㅎ·ㅏ·ㄴ·ㄱ·ㅡ·ㄹ을 눌러 글과 댓글에 ‘한글’을 조합했다. 키보드 위에 입력칸과 전송 버튼이 보였다. 댓글 전송 후 입력칸이 비고 화면과 서버에 ‘한글’ 댓글이 1건 남았다. | Firestore 연결 차단 시 캐시 유지, 복구 후 댓글 2건·입력칸 확인 | [한글 글쓰기](screenshots/issue-30/2026-12-10/metrics/s23-hangul-compose.png) · [댓글 전송 전](screenshots/issue-30/2026-12-10/metrics/s23-hangul-comment.png) · [전송 후](screenshots/issue-30/2026-12-10/metrics/s23-hangul-saved.png) · [앱 로그·서버 조회](screenshots/issue-30/2026-12-10/metrics/s23-hangul-trace.txt) |
 | B | titanfall7274 | — | 미실행 | 미실행 | 미실행 | — |
 | C | gunzzzang | — | 미실행 | 미실행 | 미실행 | — |
 | D | UTORY4624 | Galaxy S25 Ultra · Android 17 / API 37 | 새 설치·익명 로그인·피드 확인 | 글쓰기·댓글 한글 키보드 위 입력란·버튼 확인 | 오프라인 표시·쓰기 실패·복구 확인 | [기기 D 상세][device-d] |
