@@ -359,8 +359,3 @@ flutter logs -d DEVICE_ID 2>&1 |
   Select-String -Pattern '\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[(DEBUG|INFO|WARNING|ERROR|FATAL)\] ' |
   Tee-Object -FilePath (Join-Path $env:TEMP 'minifeed-app.log')
 ```
-
-
-## 수업 제공 검사 프로그램
-
-제공 여부와 실행 방식은 [#30](https://github.com/flutter-minifeed/mini-feed/issues/30)에서 미확인 상태다. 실제 안내가 공개되면 프로그램 버전·사용 명령·권한·초기 데이터·앱 커밋을 기록하고, 원본 로그·점수·실패 및 재검사 결과를 남긴다.
