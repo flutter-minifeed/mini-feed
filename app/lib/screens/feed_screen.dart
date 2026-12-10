@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../utils/app_logger.dart';
 import '../viewmodels/comment_scope.dart';
 import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
@@ -321,11 +322,16 @@ class _FeedScreenState extends State<FeedScreen> {
     if (!mounted) return;
     final deleted = failure.reason == LikeFailure.deleted;
     final detail = _detailRoute;
+    if (deleted) _removePost(_repository!, failure.post.id);
+    log.w(
+      'feed.likeFailure reason=${failure.reason.name} '
+      'action=${deleted ? 'removeCard' : 'keepCard'}',
+    );
     if (deleted &&
         detail != null &&
         detail.isCurrent &&
         detail.settings.name == '/posts/${failure.post.id}') {
-      unawaited(_leaveMissingDetail(detail, failure.post.id));
+      unawaited(_leaveMissingDetail(detail));
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
@@ -354,14 +360,9 @@ class _FeedScreenState extends State<FeedScreen> {
     );
   }
 
-  Future<void> _leaveMissingDetail(
-    MaterialPageRoute<void> detail,
-    String id,
-  ) async {
-    final repository = _repository!;
+  Future<void> _leaveMissingDetail(MaterialPageRoute<void> detail) async {
     await showDeletedPostNotice(context);
     if (!mounted || !detail.isCurrent) return;
-    _removePost(repository, id);
     Navigator.of(context).pop();
   }
 
