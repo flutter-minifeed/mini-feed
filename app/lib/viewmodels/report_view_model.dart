@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/report_reason.dart';
 import '../repository/report/report_repository.dart';
+import '../utils/app_logger.dart';
 
 const _reportTimeout = Duration(seconds: 10);
 
@@ -29,8 +30,10 @@ class ReportViewModel extends ChangeNotifier {
 
     final attempt = Completer<ReportStatus?>();
     _latestAttempt = attempt;
+    log.d('report.send start');
     _timer = Timer(_reportTimeout, () {
       // Firestore may still acknowledge this write after the UI stops waiting.
+      log.w('report.send result=timedOut');
       attempt.complete(ReportStatus.timedOut);
       _setStatus(ReportStatus.timedOut);
     });
@@ -44,7 +47,7 @@ class ReportViewModel extends ChangeNotifier {
         TimeoutException() => ReportStatus.timedOut,
         ReportPostDeletedException() => ReportStatus.postDeleted,
         _ => ReportStatus.failed,
-      }),
+      }, error: error),
     );
     return attempt.future;
   }
@@ -60,7 +63,11 @@ class ReportViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _finish(Completer<ReportStatus?> attempt, ReportStatus status) {
+  void _finish(
+    Completer<ReportStatus?> attempt,
+    ReportStatus status, {
+    Object? error,
+  }) {
     if (_latestAttempt != attempt) return;
 
     _timer?.cancel();
@@ -68,12 +75,19 @@ class ReportViewModel extends ChangeNotifier {
     if (!attempt.isCompleted) {
       attempt.complete(status);
     } else if (status != ReportStatus.postDeleted) {
-      // 사유나 설명을 고치면 clearFailure가 timedOut을 idle로 바꾼다.
-      // 글 삭제는 계속 알리고, 늦은 접수는 전송 당시 초안을 기다리는 동안만 알린다.
-      if (status != ReportStatus.succeeded ||
-          _status != ReportStatus.timedOut) {
+      if (status != ReportStatus.succeeded) return;
+      // 지연 안내 후 사유나 설명을 고치면 시트는 새 초안을 편집하는 중이다.
+      if (_status != ReportStatus.timedOut) {
+        log.i('report.send result=succeeded late=true draft=preserved');
         return;
       }
+    }
+    if (status == ReportStatus.succeeded) {
+      log.i('report.send result=succeeded');
+    } else if (status == ReportStatus.postDeleted) {
+      log.w('report.send result=postDeleted');
+    } else {
+      logAppFailure('report.send', error);
     }
     _setStatus(status);
   }
