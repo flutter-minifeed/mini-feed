@@ -567,6 +567,17 @@ void main() {
     expect(find.text('게시글을 불러오지 못했어요.'), findsNothing);
     expect(find.byType(OfflineBanner), findsNothing);
     expect(_commentField(tester).enabled, isTrue);
+    expect(_detailCardCount('0'), findsOneWidget);
+    expect(find.text('댓글 0'), findsOneWidget);
+
+    // 다음 상세 조회가 성공하면 카드와 목록 모두 서버에서 읽은 첫 댓글을 반영한다.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('테스트 본문'));
+    await tester.pumpAndSettle();
+    expect(_detailCardCount('1'), findsOneWidget);
+    expect(find.text('댓글 1'), findsOneWidget);
+    expect(find.text('B가 쓴 첫 댓글'), findsOneWidget);
   });
 }
 
