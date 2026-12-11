@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/author.dart';
 import '../service/auth/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_logger.dart';
 import 'startscreen/start_screen.dart';
 
 /// 인증·프로필·저장소가 준비되기 전에는 피드로 진입하지 않는다.
@@ -45,6 +46,8 @@ class _SessionGateState extends State<SessionGate> {
   Future<void> _start() async {
     if (_busy) return;
     final attempt = ++_attempt;
+    final elapsed = Stopwatch()..start();
+    log.d('session.start');
     setState(() {
       _busy = true;
       _failure = null;
@@ -53,6 +56,9 @@ class _SessionGateState extends State<SessionGate> {
     _timer = Timer(widget.waitLimit, () {
       if (!_active(attempt)) return;
       ++_attempt; // 늦은 응답은 화면에 적용하지 않는다.
+      log.w(
+        'session.finish result=timedOut elapsedMs=${elapsed.elapsedMilliseconds}',
+      );
       setState(() {
         _busy = false;
         _failure = SessionFailure.unknown;
@@ -75,15 +81,25 @@ class _SessionGateState extends State<SessionGate> {
         _session = session;
         _busy = false;
       });
+      log.i(
+        'session.finish result=ready elapsedMs=${elapsed.elapsedMilliseconds}',
+      );
     } catch (error) {
       if (!_active(attempt)) return;
       _timer?.cancel();
+      final failure = error is SessionException
+          ? error.failure
+          : SessionFailure.unknown;
       setState(() {
         _busy = false;
-        _failure = error is SessionException
-            ? error.failure
-            : SessionFailure.unknown;
+        _failure = failure;
       });
+      final message = 'session.finish result=failed cause=${failure.name}';
+      if (failure == SessionFailure.offline) {
+        log.w(message);
+      } else {
+        log.e(message);
+      }
     }
   }
 

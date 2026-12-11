@@ -1,0 +1,10 @@
+12-10 19:42:00.360   570  6023 I am_anr  : [0,2887,com.minifeed.pr117qa,545832518,Input dispatching timed out (8d3c4d com.minifeed.pr117qa/com.minifeed.MainActivity (server) is not responding. Waited 6126ms for MotionEvent(deviceId=-1, eventTime=1220011000000, source=TOUCHSCREEN, displayId=0, action=DOWN, actionButton=0x00000000, flags=0x00000000, metaState=0x00000000, buttonState=0x00000000, classification=NONE, edgeFlags=0x00000000, xPrecision=1.0, yPrecision=1.0, xCursorPosition=nan, yCursorPosition=nan, pointers=[0: (540.0, 380.0)]), policyFlags=0x6b000000).]
+2026-12-10 19:43:41.231 [DEBUG] session.start
+2026-12-10 19:44:11.890 [WARNING] session.finish result=timedOut elapsedMs=30661
+2026-12-10 19:44:20.360 [DEBUG] session.start
+2026-12-10 19:44:49.868 [INFO] session.finish result=ready elapsedMs=29506
+2026-12-10 19:44:50.301 [DEBUG] feed.firstPage start
+2026-12-10 19:45:28.423 [WARNING] feed.connection state=offline
+2026-12-10 19:45:28.471 [INFO] feed.firstPage result=loaded source=cache count=20 retained=false newPosts=0 elapsedMs=38169
+2026-12-10 19:45:43.542 [INFO] feed.connection state=recovered
+2026-12-10 19:45:43.549 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=5066

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
 import '../repository/repository_scope.dart';
+import '../utils/app_logger.dart';
 import '../viewmodels/comment_scope.dart';
 import '../viewmodels/comment_view_model.dart';
 import '../viewmodels/like_scope.dart';
@@ -95,6 +96,9 @@ class _FeedScreenState extends State<FeedScreen> {
     bool isRefresh = false,
   }) async {
     final requestId = ++_requestId;
+    final operation = isRefresh ? 'feed.refresh' : 'feed.firstPage';
+    final elapsed = Stopwatch()..start();
+    log.d('$operation start');
     final repository = _repository!;
     _offlineRetry?.cancel();
     setState(() {
@@ -134,6 +138,8 @@ class _FeedScreenState extends State<FeedScreen> {
       // 재연결 안내는 실제로 오프라인이었다가 서버에 다시 닿았을 때만 띄운다.
       // 권한 오류 같은 다른 실패 뒤 새로고침에 성공한 것은 연결 복구가 아니다(#15).
       final recovered = !offline && _offline;
+      if (offline && !_offline) log.w('feed.connection state=offline');
+      if (recovered) log.i('feed.connection state=recovered');
       // 오프라인 새로고침의 캐시 페이지는 읽던 글보다 적을 수 있다(캐시에서 지워졌거나
       // 한 번도 저장되지 않은 글). 이미 보이던 목록을 줄이지 않도록 그대로 둔다(#15).
       final keepList = offline && isRefresh && _posts.isNotEmpty;
@@ -153,6 +159,16 @@ class _FeedScreenState extends State<FeedScreen> {
           _highlightBoundary = null;
         }
       });
+      final source = offline ? 'cache' : 'server';
+      if (nothingCached) {
+        log.w('$operation result=unavailable source=cache count=0');
+      } else {
+        log.i(
+          '$operation result=loaded source=$source '
+          'count=${posts.length} retained=$keepList newPosts=${showChip ? newPostCount : 0} '
+          'elapsedMs=${elapsed.elapsedMilliseconds}',
+        );
+      }
       if (offline) _scheduleOfflineRetry();
       // 상세가 위에 열려 있으면 띄우지 않는다. 스낵바는 앱 전체가 같이 써서 상세 위에 뜬다(#15).
       if (recovered && (ModalRoute.isCurrentOf(context) ?? true)) {
@@ -183,6 +199,7 @@ class _FeedScreenState extends State<FeedScreen> {
       // 오프라인 안내를 유지하고 재확인을 이어 간다. 그래야 연결이 돌아왔을 때
       // 직접 당기지 않아도 새 글 칩과 재연결 안내가 뜬다(#15).
       if (_offline && error is TimeoutException) {
+        log.w('$operation result=retrying cause=timeout');
         setState(() {
           _loading = false;
           _refreshing = false;
@@ -190,6 +207,7 @@ class _FeedScreenState extends State<FeedScreen> {
         _scheduleOfflineRetry();
         return;
       }
+      logAppFailure(operation, error);
       setState(() {
         _loading = false;
         _refreshing = false;
@@ -261,10 +279,14 @@ class _FeedScreenState extends State<FeedScreen> {
     // 받은 다음 페이지를 버리게 된다. 이 요청이 연결 상태를 대신 확인하므로 예약을 멈춘다(#15).
     _offlineRetry?.cancel();
     setState(() => _loadingMore = true);
+    final elapsed = Stopwatch()..start();
+    log.d('feed.nextPage start');
     try {
       final page = await _readPage(() => repository.getPostPage(after: cursor));
       if (!mounted || requestId != _requestId) return;
       if (page.fromCache) {
+        if (!_offline) log.w('feed.connection state=offline');
+        log.w('feed.nextPage result=deferred source=cache');
         // 캐시로 만든 다음 페이지는 읽은 적 없는 중간 글이 빠질 수 있어 붙이지 않는다(#15).
         // 커서는 그대로 두고, 첫 페이지처럼 오프라인 안내와 재확인으로 복구를 기다린다.
         setState(() {
@@ -291,9 +313,14 @@ class _FeedScreenState extends State<FeedScreen> {
       // 오프라인이던 피드가 서버에서 다음 페이지를 받았으면 연결된 것이다.
       // 10초 재확인을 기다리지 않고 바로 첫 페이지를 다시 읽어, 오프라인 동안 올라온
       // 새 글 칩과 재연결 안내를 보여주고 오프라인 안내를 끈다(#15).
+      log.i(
+        'feed.nextPage result=loaded source=server '
+        'count=${page.posts.length} elapsedMs=${elapsed.elapsedMilliseconds}',
+      );
       if (wasOffline) _loadPosts(isRefresh: true);
-    } catch (_) {
+    } catch (error) {
       if (!mounted || requestId != _requestId) return;
+      logAppFailure('feed.nextPage', error);
       setState(() {
         _loadingMore = false;
         _moreFailed = true;
@@ -321,11 +348,16 @@ class _FeedScreenState extends State<FeedScreen> {
     if (!mounted) return;
     final deleted = failure.reason == LikeFailure.deleted;
     final detail = _detailRoute;
+    if (deleted) _removePost(_repository!, failure.post.id);
+    log.w(
+      'feed.likeFailure reason=${failure.reason.name} '
+      'action=${deleted ? 'removeCard' : 'keepCard'}',
+    );
     if (deleted &&
         detail != null &&
         detail.isCurrent &&
         detail.settings.name == '/posts/${failure.post.id}') {
-      unawaited(_leaveMissingDetail(detail, failure.post.id));
+      unawaited(_leaveMissingDetail(detail));
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
@@ -354,14 +386,9 @@ class _FeedScreenState extends State<FeedScreen> {
     );
   }
 
-  Future<void> _leaveMissingDetail(
-    MaterialPageRoute<void> detail,
-    String id,
-  ) async {
-    final repository = _repository!;
+  Future<void> _leaveMissingDetail(MaterialPageRoute<void> detail) async {
     await showDeletedPostNotice(context);
     if (!mounted || !detail.isCurrent) return;
-    _removePost(repository, id);
     Navigator.of(context).pop();
   }
 
@@ -380,6 +407,7 @@ class _FeedScreenState extends State<FeedScreen> {
       _moreFailed = false;
     });
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    log.i('feed.newPosts result=shown count=$_highlightedPostCount');
   }
 
   int _countHighlightedPosts() {

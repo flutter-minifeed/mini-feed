@@ -1,0 +1,92 @@
+2026-12-10 | Galaxy S23 Ultra | Android 16/API 36 | 무선 ADB 입력 | 앱로거 기기 현지 시각
+Flutter 3.47.5 / Dart 3.13.4 | Firebase CLI 15.36.0 | demo-minifeed-qa30
+
+3f38526
+2026-12-10 14:49:55.658 [DEBUG] detail.load start
+2026-12-10 14:49:56.364 [DEBUG] detail.post source=server
+2026-12-10 14:49:56.434 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=776
+2026-12-10 14:50:16.064 [DEBUG] detail.load start
+2026-12-10 14:50:16.677 [DEBUG] detail.post source=server
+2026-12-10 14:50:16.742 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=678
+2026-12-10 14:50:45.393 [DEBUG] comment.send start
+2026-12-10 14:50:48.214 [WARNING] comment.send result=deleted
+2026-12-10 14:51:09.757 [DEBUG] comment.send start
+2026-12-10 14:51:17.174 [WARNING] comment.send result=deleted
+2026-12-10 14:51:38.576 [DEBUG] comment.send start
+2026-12-10 14:51:41.215 [INFO] comment.send result=sent
+2026-12-10 14:52:08.383 [DEBUG] detail.load start
+2026-12-10 14:52:09.186 [DEBUG] detail.post source=server
+2026-12-10 14:52:09.308 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=925
+
+3f38526 + #114 (5006a9d)
+2026-12-10 15:00:59.515 [DEBUG] detail.load start
+2026-12-10 15:01:00.177 [DEBUG] detail.post source=server
+2026-12-10 15:01:00.322 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=806
+2026-12-10 15:01:12.122 [DEBUG] detail.load start
+2026-12-10 15:01:12.340 [DEBUG] detail.post source=server
+2026-12-10 15:01:12.341 [INFO] detail.load result=loaded comments=available commentCount=2 elapsedMs=218
+2026-12-10 15:02:09.969 [DEBUG] comment.send start
+2026-12-10 15:02:18.598 [WARNING] comment.send result=deleted
+2026-12-10 15:02:18.719 [DEBUG] report.send start
+2026-12-10 15:02:18.911 [WARNING] report.send result=postDeleted
+
+같은 코드 · T22 나머지 순서
+2026-12-10 15:04:48.295 [DEBUG] detail.load start
+2026-12-10 15:04:48.540 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=244
+2026-12-10 15:05:00.303 [DEBUG] detail.load start
+2026-12-10 15:05:00.930 [INFO] detail.load result=loaded comments=available commentCount=2 elapsedMs=627
+2026-12-10 15:05:12.578 [DEBUG] detail.load start
+2026-12-10 15:05:13.232 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=654
+
+검사별 Firestore REST 조회값 | posts/{글} 존재 · commentCount · comments 하위 문서 수
+R22body | True | 1 | 1
+R22icon | True | 1 | 1
+R32menu | False | — | 0
+R32report | False | — | 0
+R32ok | True | 1 | 1
+추가 조회 거부 | True | 2 | 2
+추가 조회 거부 | True | 2 | 2
+정상 재진입 | True | 2 | 2
+R32submit | False | — | 0
+R22none | True | 0 | 0
+R22second | True | 2 | 2
+R22continual | True | 2 | 2
+R32submit: posts/R32submit/reports 하위 문서 0건
+
+firebase emulators:export before-fix-export --only firestore --project demo-minifeed-qa30 → Export complete
+firebase emulators:export final-firestore --only firestore --project demo-minifeed-qa30 → Export complete
+
+기기 화면 판독 및 조회 횟수 | 카드/목록은 Android 접근성 노드, reads는 검증 진입점의 실제 목록 호출 횟수
+R22body: reads=2; 화면=1 / 댓글 1 / peer-R22body / 댓글 보내기
+R22icon: reads=2; 화면=1 / 댓글 1 / peer-R22icon / 댓글 보내기
+R32menu: 안내 1회, 확인 후 피드 복귀·카드 제거
+R32report: 안내 1회, 확인 후 피드 복귀·카드 제거
+R32ok: 삭제 안내 없이 상세 유지, 댓글 한 건
+추가 조회 거부: 카드=2; 제목=댓글 1
+추가 조회 거부: 카드=1; 제목=댓글 1
+정상 재진입: 카드=2; 제목=댓글 2
+R32submit: 신고 전송 후 삭제 안내 한 번, 피드 복귀·카드 제거
+R22none: 카드=0; 제목=댓글 0; reads=1
+R22second: 카드=2; 제목=댓글 2; reads=2
+R22continual: 카드=1; 제목=댓글 1; reads=2
+
+R32overlap | 두 요청 대기 후 작성자가 삭제. 실제 댓글 저장소 응답을 받은 뒤 신고 저장소 호출을 재개했다.
+2026-12-10 15:15:00.798 [DEBUG] comment.send start
+2026-12-10 15:15:08.285 [DEBUG] report.send start
+2026-12-10 15:15:08.587 [WARNING] comment.send result=deleted
+2026-12-10 15:15:08.750 [WARNING] report.send result=postDeleted
+화면 판독: 삭제 안내 한 번, 확인 후 피드 복귀·대상 카드 없음
+Firestore REST: 원글 없음, 댓글 0건, 신고 0건
+firebase emulators:export overlap-firestore --only firestore --project demo-minifeed-qa30 → Export complete
+
+2b5aa966808c1cc4547d5670c5932ca2adc5a15d | 병합 후 S23 Ultra 최종 검증 | 로컬 Auth·Firestore
+2026-12-10 15:21:13.938 [DEBUG] detail.load start
+2026-12-10 15:21:15.185 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=1247
+2026-12-10 15:21:26.916 [DEBUG] detail.load start
+2026-12-10 15:21:27.153 [INFO] detail.load result=loaded comments=available commentCount=2 elapsedMs=237
+화면·Firestore 대조: 조회 거부 시 카드 1, 제목 댓글 1, 댓글 한 행. 정상 재진입 후 카드 2, 제목 댓글 2. 두 시점 모두 서버 댓글 수 2, 문서 2건.
+2026-12-10 15:21:46.449 [DEBUG] comment.send start
+2026-12-10 15:21:53.600 [DEBUG] report.send start
+2026-12-10 15:21:53.862 [WARNING] comment.send result=deleted
+2026-12-10 15:21:53.996 [WARNING] report.send result=postDeleted
+화면·Firestore 대조: 삭제 안내 한 번, 확인 후 피드 복귀·카드 제거. 원글 없음, 댓글 0건, 신고 0건.

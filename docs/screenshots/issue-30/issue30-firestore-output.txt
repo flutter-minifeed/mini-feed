@@ -1,0 +1,22 @@
+Firebase CLI 15.36.0 | Local Auth and Firestore | 2026-12-07
+Selected lines from Firebase CLI and firestore-debug.log
+i  emulators: Starting emulators: auth, firestore
+✔  All emulators ready! It is now safe to connect your app.
+API endpoint: http://127.0.0.1:8080
+INFO: Detected HTTP/2 connection.
+
+Separate Firestore security-rules run
+ℹ tests 172
+ℹ pass 172
+ℹ fail 0
+ℹ skipped 0
+
+Android 15 debug emulator | Test output and server-document checks
+[#30] Online seed post verified on Firestore and in feed
+[#15] offline refresh -> cached feed + banner
+[#30] Connected writer post verified on server while disconnected feed excluded it
+[#15] reconnect -> snackbar + new post chip, list kept
+[#30] Tap new-post chip -> server post shown
+[#15] offline detail -> cached body, comments blocked
+[#15] reconnect on detail -> comments reloaded, input enabled
+All tests passed.

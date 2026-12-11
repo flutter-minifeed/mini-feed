@@ -1,0 +1,9 @@
+2026-12-10T19:53:38 시작 {"airplane_mode_on": "0", "wifi_on": "1", "mobile_data": "1"}
+2026-12-10T19:53:39 기기 통신 차단 {"airplane_mode_on": "1", "wifi_on": "0", "mobile_data": "1"} · Firestore ADB reverse 유지
+2026-12-10T19:53:53 off
+2026-12-10 19:53:41.691 [DEBUG] feed.refresh start
+2026-12-10 19:53:51.647 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=9955
+2026-12-10T19:53:57 원래 설정 복구 {"airplane_mode_on": "0", "wifi_on": "1", "mobile_data": "1"}
+2026-12-10T19:54:08 on
+2026-12-10 19:53:58.418 [DEBUG] feed.refresh start
+2026-12-10 19:54:07.658 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=9239

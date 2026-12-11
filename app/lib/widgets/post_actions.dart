@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../repository/repository_scope.dart';
+import '../utils/app_logger.dart';
 import 'report_sheet.dart';
 
 enum PostAction { delete, report }
@@ -72,14 +73,17 @@ class _DeleteDialogState extends State<_DeleteDialog> {
 
   Future<void> _delete() async {
     if (_sending) return;
+    log.d('post.delete start');
     setState(() {
       _sending = true;
       _failed = false;
     });
     try {
       final deleted = await widget.deletePost();
+      log.i('post.delete result=${deleted ? 'succeeded' : 'missing'}');
       if (mounted) Navigator.pop(context, deleted);
-    } catch (_) {
+    } catch (error) {
+      logAppFailure('post.delete', error);
       if (!mounted) return;
       setState(() {
         _sending = false;

@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 
 import '../models/author.dart';
 import '../models/post.dart';
 import '../repository/post/post_repository.dart';
+import '../utils/app_logger.dart';
 
 const _saveTimeout = Duration(seconds: 10);
 
@@ -57,6 +58,7 @@ class WriteViewModelImpl extends ChangeNotifier implements WriteViewModel {
     final result = Completer<Post?>();
     _pendingResult = result;
     _status = WriteStatus.saving;
+    log.d('post.publish start');
     _timer = Timer(_saveTimeout, () {
       _finish(attempt, WriteStatus.timedOut);
     });
@@ -69,13 +71,14 @@ class WriteViewModelImpl extends ChangeNotifier implements WriteViewModel {
         tags: _submittedTags,
       ),
     ).then(
-      (post) => _finish(attempt, WriteStatus.succeeded, post),
+      (post) => _finish(attempt, WriteStatus.succeeded, post: post),
       onError: (Object error, StackTrace stack) {
-        _finish(attempt, switch (error) {
+        final status = switch (error) {
           TimeoutException() => WriteStatus.timedOut,
           PostTooLargeException() => WriteStatus.tooLarge,
           _ => WriteStatus.failed,
-        });
+        };
+        _finish(attempt, status, error: error);
       },
     );
     return result.future;
@@ -84,8 +87,19 @@ class WriteViewModelImpl extends ChangeNotifier implements WriteViewModel {
   bool _isStillWaitingFor(int attempt) =>
       !_disposed && attempt == _attempt && _status == WriteStatus.saving;
 
-  void _finish(int attempt, WriteStatus status, [Post? post]) {
+  void _finish(int attempt, WriteStatus status, {Post? post, Object? error}) {
     if (!_isStillWaitingFor(attempt)) return;
+    final message = 'post.publish result=${status.name}';
+    switch (status) {
+      case WriteStatus.succeeded:
+        log.i(message);
+      case WriteStatus.timedOut || WriteStatus.tooLarge:
+        log.w(message);
+      case WriteStatus.failed:
+        logAppFailure('post.publish', error);
+      case WriteStatus.idle || WriteStatus.saving:
+        break;
+    }
     _timer?.cancel();
     _status = status;
     _pendingResult?.complete(post);

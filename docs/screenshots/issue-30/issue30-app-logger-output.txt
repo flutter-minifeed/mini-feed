@@ -1,0 +1,81 @@
+Mini Feed #30 | App logger output | Android 15 debug emulator | Local Firebase
+App messages extracted from the Android integration-test run
+
+[MiniFeed][DEBUG] feed.firstPage start
+[MiniFeed][INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=6611
+[MiniFeed][DEBUG] feed.refresh start
+[MiniFeed][WARNING] feed.connection state=offline
+[MiniFeed][INFO] feed.refresh result=loaded source=cache count=20 retained=true newPosts=0 elapsedMs=1741
+[MiniFeed][DEBUG] feed.refresh start
+[MiniFeed][INFO] feed.connection state=recovered
+[MiniFeed][INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=3247
+[MiniFeed][INFO] feed.newPosts result=shown count=1
+[MiniFeed][DEBUG] detail.load start
+[MiniFeed][DEBUG] detail.post source=server
+[MiniFeed][INFO] detail.load result=loaded comments=available commentCount=2 elapsedMs=1684
+[MiniFeed][DEBUG] detail.load start
+[MiniFeed][DEBUG] detail.post source=cache
+[MiniFeed][INFO] detail.load result=loaded comments=unavailable commentCount=0 elapsedMs=1130
+[MiniFeed][DEBUG] detail.load start
+[MiniFeed][DEBUG] detail.post source=server
+[MiniFeed][INFO] detail.load result=loaded comments=available commentCount=2 elapsedMs=956
+[MiniFeed][DEBUG] feed.firstPage start
+[MiniFeed][INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=3748
+[MiniFeed][DEBUG] feed.refresh start
+[MiniFeed][INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=3236
+[MiniFeed][INFO] feed.newPosts result=shown count=1
+[MiniFeed][DEBUG] like.send start desired=true
+[MiniFeed][INFO] like.send result=confirmed liked=true count=1
+[MiniFeed][DEBUG] detail.load start
+[MiniFeed][DEBUG] detail.post source=server
+[MiniFeed][INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=613
+[MiniFeed][DEBUG] comment.send start
+[MiniFeed][INFO] comment.send result=sent
+[MiniFeed][DEBUG] feed.refresh start
+[MiniFeed][INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=3709
+[MiniFeed][INFO] feed.newPosts result=shown count=1
+[MiniFeed][DEBUG] like.send start desired=true
+[MiniFeed][INFO] like.send result=confirmed liked=true count=1
+[MiniFeed][DEBUG] detail.load start
+[MiniFeed][DEBUG] detail.post source=server
+[MiniFeed][INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=817
+[MiniFeed][DEBUG] comment.send start
+[MiniFeed][INFO] comment.send result=sent
+[MiniFeed][DEBUG] feed.refresh start
+[MiniFeed][INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=2687
+[MiniFeed][INFO] feed.newPosts result=shown count=1
+[MiniFeed][DEBUG] like.send start desired=true
+[MiniFeed][INFO] like.send result=confirmed liked=true count=1
+[MiniFeed][DEBUG] detail.load start
+[MiniFeed][DEBUG] detail.post source=server
+[MiniFeed][INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=531
+[MiniFeed][DEBUG] comment.send start
+[MiniFeed][INFO] comment.send result=sent
+[MiniFeed][DEBUG] feed.refresh start
+[MiniFeed][INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=1998
+[MiniFeed][INFO] feed.newPosts result=shown count=1
+[MiniFeed][DEBUG] like.send start desired=true
+[MiniFeed][INFO] like.send result=confirmed liked=true count=1
+[MiniFeed][DEBUG] detail.load start
+[MiniFeed][DEBUG] detail.post source=server
+[MiniFeed][INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=588
+[MiniFeed][DEBUG] comment.send start
+[MiniFeed][INFO] comment.send result=sent
+[MiniFeed][DEBUG] feed.refresh start
+[MiniFeed][INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=2666
+[MiniFeed][INFO] feed.newPosts result=shown count=1
+[MiniFeed][DEBUG] like.send start desired=true
+[MiniFeed][INFO] like.send result=confirmed liked=true count=1
+[MiniFeed][DEBUG] detail.load start
+[MiniFeed][DEBUG] detail.post source=server
+[MiniFeed][INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=434
+[MiniFeed][DEBUG] comment.send start
+[MiniFeed][INFO] comment.send result=sent
+All tests passed.
+
+Selected logs from the separate Flutter test run (simulated failures)
+[MiniFeed][ERROR] session.finish result=failed cause=permissionDenied
+[MiniFeed][WARNING] like.send result=waiting cause=offline
+[MiniFeed][WARNING] post.publish result=timedOut
+[MiniFeed][WARNING] comment.send result=timedOut
+[MiniFeed][WARNING] report.send result=timedOut

@@ -1,0 +1,28 @@
+2026-12-10 16:11:32.097 [DEBUG] session.start
+2026-12-10 16:11:33.808 [INFO] session.finish result=ready elapsedMs=1712
+2026-12-10 16:11:33.832 [DEBUG] feed.firstPage start
+2026-12-10 16:11:34.662 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=830
+2026-12-10 16:11:55.469 [DEBUG] feed.refresh start
+2026-12-10 16:11:56.062 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=593
+2026-12-10 16:12:03.326 [INFO] feed.newPosts result=shown count=1
+2026-12-10 16:12:07.957 [DEBUG] detail.load start
+2026-12-10 16:12:08.261 [DEBUG] detail.post source=server
+2026-12-10 16:12:08.262 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=304
+2026-12-10 16:13:30.807 [DEBUG] like.send start desired=true
+2026-12-10 16:13:31.479 [INFO] like.send result=confirmed liked=true count=1
+2026-12-10 16:13:35.606 [DEBUG] feed.refresh start
+2026-12-10 16:13:38.655 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=3048
+2026-12-10 16:13:41.627 [DEBUG] detail.load start
+2026-12-10 16:13:42.330 [DEBUG] detail.post source=server
+2026-12-10 16:13:42.330 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=703
+2026-12-10 16:14:00.753 [DEBUG] detail.load start
+2026-12-10 16:14:00.992 [DEBUG] detail.post source=server
+2026-12-10 16:14:00.992 [INFO] detail.load result=loaded comments=available commentCount=0 elapsedMs=238
+2026-12-10 16:14:06.556 [DEBUG] comment.send start
+2026-12-10 16:14:06.757 [INFO] comment.send result=sent
+2026-12-10 16:14:10.821 [DEBUG] detail.load start
+2026-12-10 16:14:11.141 [DEBUG] detail.post source=server
+2026-12-10 16:14:11.142 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=320
+2026-12-10 16:14:28.525 [DEBUG] report.send start
+2026-12-10 16:14:28.612 [INFO] report.send result=succeeded
+2026-12-10 16:14:28.612 [INFO] report.send result=succeeded

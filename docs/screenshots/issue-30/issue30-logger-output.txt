@@ -1,0 +1,11 @@
+[#30][DEBUG] MEASURE start | Android 15 emulator | local Firebase | five rounds
+[#30][INFO] MEASURE round=1 | notice=901ms | feed=1793ms | likeUi=553ms | commentUi=1191ms | likeServer=975ms | commentServer=1226ms
+[#30][INFO] MEASURE round=2 | notice=1022ms | feed=1599ms | likeUi=298ms | commentUi=1731ms | likeServer=537ms | commentServer=1813ms
+[#30][INFO] MEASURE round=3 | notice=923ms | feed=1309ms | likeUi=363ms | commentUi=1271ms | likeServer=524ms | commentServer=1306ms
+[#30][INFO] MEASURE round=4 | notice=1258ms | feed=1757ms | likeUi=226ms | commentUi=1149ms | likeServer=431ms | commentServer=1278ms
+[#30][INFO] MEASURE round=5 | notice=1043ms | feed=1689ms | likeUi=193ms | commentUi=2058ms | likeServer=359ms | commentServer=2137ms
+[#30][WARNING] MEASURE scope | preliminary debug emulator; physical-device run pending
+[#30][INFO] MEASURE PASS | five rounds | two local Firebase accounts
+[#30][ERROR] LOG DEMO | simulated server rejection
+[#30][FATAL] LOG DEMO | simulated startup failure
+All tests passed.
