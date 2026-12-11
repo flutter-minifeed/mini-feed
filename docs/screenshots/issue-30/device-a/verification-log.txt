@@ -1,0 +1,17 @@
+Galaxy Note10 5G / Android 12 API 31 / 2026-12-11
+main 2b5aa966808c1cc4547d5670c5932ca2adc5a15d / Local Auth & Firestore
+
+[#15] offline refresh -> cached feed + banner
+[#15] reconnect -> snackbar + new post chip, list kept
+[#15] offline detail -> cached body, comments blocked
+[#15] reconnect on detail -> comments reloaded, input enabled
+All tests passed.
+
+[#19] 삭제된 글의 카드를 피드에서 제거함
+[#19] rules deny resend -> restored with notice
+All tests passed.
+
+[#20] late save closes notice, new draft kept
+[#20] rules deny -> failure notice, input kept
+All tests passed.
+

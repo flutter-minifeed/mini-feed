@@ -109,9 +109,9 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기기 | 담당 | 모델 · Android/API | 설치 및 피드 진입 | 한국어 입력·화면 잘림 | 실패·오프라인 | 증거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | sxngwxn | — | 결과 미등록 | 결과 미등록 | 결과 미등록 | — |
+| A | sxngwxn | Galaxy Note10 5G · Android 12 / API 31 | 테스트 앱 피드 진입 확인 · 신규 설치는 미확인 | 한글 입력·화면 잘림 미확인 | 오프라인 피드·상세, 좋아요 복구, 댓글 지연·거부 확인 | [기기 A 실기기 결과](issue-30-device-a-verification.md) |
 | B | titanfall7274 | Galaxy S23 Ultra · Android 16 / API 36 | 검증 APK 설치·서버 피드 진입 | 삼성 키보드에서 ㅎ·ㅏ·ㄴ·ㄱ·ㅡ·ㄹ을 눌러 글과 댓글에 ‘한글’을 조합했다. 키보드 위에 입력칸과 전송 버튼이 보였다. 댓글 전송 후 입력칸이 비고 화면과 서버에 ‘한글’ 댓글이 1건 남았다. | Firestore 연결 차단 시 캐시 유지, 복구 후 댓글 2건·입력칸 확인 | [한글 글쓰기](screenshots/issue-30/2026-12-10/metrics/s23-hangul-compose.png) · [댓글 전송 전](screenshots/issue-30/2026-12-10/metrics/s23-hangul-comment.png) · [전송 후](screenshots/issue-30/2026-12-10/metrics/s23-hangul-saved.png) · [앱 로그·서버 조회](screenshots/issue-30/2026-12-10/metrics/s23-hangul-trace.txt) |
-| C | gunzzzang | — | 미실행 | 미실행 | 미실행 | — |
+| C | gunzzzang | Galaxy A32 · Android 13 / API 33 | 검증 APK 설치·서버 피드 20건 확인 | 삼성 키보드로 한글 글·댓글 전송. 키보드 위에 입력칸과 버튼 표시 | 연결 차단 후 캐시 20건 유지, 재연결 후 피드 복구 | [화면·로그](https://github.com/flutter-minifeed/mini-feed/pull/117#issuecomment-7586797749) · [자동 검사 5종·기기 간 조작](https://github.com/flutter-minifeed/mini-feed/pull/117#issuecomment-7588764079) |
 | D | UTORY4624 | Galaxy S25 Ultra · Android 17 / API 37 | 새 설치·익명 로그인·피드 확인 | 글쓰기·댓글 한글 키보드 위 입력란·버튼 확인 | 오프라인 표시·쓰기 실패·복구 확인 | [기기 D 상세][device-d] |
 
 한국어는 본문·댓글 입력 중 키보드가 올라왔을 때 입력란과 전송 버튼이 보이는지 확인한다. 오프라인에서는 이전에 읽은 글 표시, 쓰기 실패 안내, 재연결과 재시도를 확인한다. 테마 대비는 검사 커밋의 테마 전환 지원 여부를 확인한 뒤 기록한다.
@@ -122,9 +122,9 @@ flutter drive --no-pub --driver test_driver/feed_integration.dart --target "inte
 
 | 기기 | 1회 | 2회 | 3회 | 4회 | 5회 | 조건 · 판정 · 증거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | — | — | — | — | — | — |
+| A | — | — | — | — | — | [기기 A 기록](issue-30-device-a-verification.md)에서 T53·T54·T55 미측정 |
 | B | 3,265 ms | 3,017 ms | 2,994 ms | 2,977 ms | 2,864 ms | Galaxy S23 Ultra, 로컬 Firebase, 글 50개, 3초 이내 **3/5회**. 1·2회 목표 초과. [CSV](screenshots/issue-30/2026-12-10/metrics/s23-t53.csv) · [기기 로그](screenshots/issue-30/2026-12-10/metrics/s23-t53-trace.txt) |
-| C | — | — | — | — | — | — |
+| C | 11,341 ms | 7,228 ms | 6,949 ms | 6,948 ms | 6,988 ms | Galaxy A32, 로컬 Firebase, 글 50개. 3초 이내 **0/5회**, 목표 미달. [캡처·첫 카드 로그](https://github.com/flutter-minifeed/mini-feed/pull/117#issuecomment-7586797749) |
 | D | 2,439 ms | 2,469 ms | 2,392 ms | 2,346 ms | 2,403 ms | 로컬 Firebase, 글 50개, 매회 앱 강제 종료 · 5/5 통과, 평균 2,409.8 ms · [CSV](screenshots/issue-30/device-d/t53.csv) · [시작·첫 카드 로그](screenshots/issue-30/device-d/t53-markers.txt) |
 
 같은 검증 앱과 글 50개로 Android 15 에뮬레이터에서도 5회 측정했다. **21,769 / 21,754 / 32,317 / 65,476 / 12,969 ms**, 3초 이내 0/5회였다. 4회는 수집기의 45초 대기가 끝난 뒤 첫 카드가 표시돼 같은 실행의 기기 로그에서 종료 시각을 회수했다. 에뮬레이터 결과는 실기기 4대 집계와 별도로 기록한다. [CSV](screenshots/issue-30/2026-12-10/metrics/avd-t53.csv) · [기기 로그](screenshots/issue-30/2026-12-10/metrics/avd-t53-trace.txt)
@@ -173,7 +173,9 @@ adb -s $device logcat -b main -d -v monotonic -v usec -s QA117Bench:I flutter:I 
 | --- | --- | --- | --- |
 | T54 에뮬레이터 → 에뮬레이터 | 10회 중 9회 이상 5초 이내 | A 게시 후 B가 새로고침한 순간부터 글 표시까지 | Android 15 에뮬레이터 두 대에서 9/10회 본문 표시 프레임 확인. 5번째 시도는 새 글 알림 터치 뒤 앱이 응답하지 않아 표시 시간을 얻지 못했다. [응답 없음 화면](screenshots/issue-30/2026-12-10/local/t54-reader-05-anr.png) · [Android 로그](screenshots/issue-30/2026-12-10/local/t54-recovery.txt). 5초 이내 **0/10회**, 기준(9/10회) **미달**. 프레임을 확인한 9회의 최소 12.330초, 중앙값 18.738초, 최대 36.934초. [회차별 CSV](screenshots/issue-30/2026-12-10/local/t54.csv) · [앱·프레임 로그](screenshots/issue-30/2026-12-10/local/t54.txt) |
 | T54 에뮬레이터 → S23 Ultra | 10회 중 9회 이상 5초 이내 | Android 15에서 게시 → Android 16 실기기에서 당기기 → 새 글 알림 → 해당 본문 첫 표시 프레임 | 10회 모두 표시. 5초 이내 **10/10회**, 목표(9/10회) **충족**. 최소 1.394초, 중앙값 1.497초, 최대 1.806초. [회차별 CSV](screenshots/issue-30/2026-12-10/s23-t54/t54.csv) · [실행 로그](screenshots/issue-30/2026-12-10/s23-t54/t54.txt) · [S23 1회](screenshots/issue-30/2026-12-10/s23-t54/s23-01.png) · [S23 10회](screenshots/issue-30/2026-12-10/s23-t54/s23-10.png) |
+| T54 Galaxy A32 | 10회 중 9회 이상 5초 이내 | 로컬 서버에 스크립트로 글 등록 → A32에서 당기기 → 알림 선택 → 본문 표시 | 자동 측정 1.932~2.027초, **10/10회**. 에뮬레이터에서 게시한 수동 회차는 3/10회이며, 7회에서 당기기 또는 알림 선택이 누락되거나 늦었다. [회차별 결과](https://github.com/flutter-minifeed/mini-feed/pull/117#issuecomment-7588764079) |
 | T55 좋아요·댓글 반응 | 각각 10회, 화면 반영 20회 모두 1초 이내 | 버튼 조작부터 화면 반영까지. 서버 응답은 별도로 기록 | B 화면 반영 **20/20 통과** · 좋아요 39.532~56.740 ms, 댓글 193.269~431.964 ms · [S23 CSV](screenshots/issue-30/2026-12-10/metrics/s23-t55.csv) · [로그](screenshots/issue-30/2026-12-10/metrics/s23-t55-trace.txt). D 화면 반영 20/20 통과 · 좋아요 52.923~121.190 ms, 댓글 240.467~354.837 ms · [S25 CSV](screenshots/issue-30/device-d/t55.csv) |
+| T55 Galaxy A32 | 좋아요·댓글 각 10회, 모두 1초 이내 | 손을 뗀 시점부터 화면 반영까지 | 좋아요 148.17~229.59 ms, 댓글 513.02~856.51 ms. **20/20 통과**. [회차별 결과](https://github.com/flutter-minifeed/mini-feed/pull/117#issuecomment-7588764079) |
 
 에뮬레이터 두 대의 수치는 한 PC에서 Android 디버그 에뮬레이터 두 대와 로컬 Firebase를 함께 실행한 결과다. 본문이 표시된 9회에서 읽기 앱의 새로고침 시작→서버 조회 결과 로그는 10.073~29.118초, 새 글 알림 처리→본문 표시 프레임은 0.643~3.779초였다. 앱에서 잰 조회 구간에는 기기와 서버의 대기 시간이 모두 포함된다. 읽기 에뮬레이터를 종료하고 같은 프레임 측정 코드를 S23 Ultra에서 실행한 회차에서는 새로고침 시작→조회 결과 로그가 0.449~0.809초였다. S23은 무선 ADB로 연결했고 두 회차 모두 로컬 Firebase를 사용했다. 읽기 기기와 PC의 에뮬레이터 부하가 함께 달라졌다.
 
@@ -194,7 +196,7 @@ T55 댓글은 전송 버튼에서 손을 뗀 순간부터 작성한 댓글 행�
 
 ## T01~T34 결과 대조
 
-[테스트 케이스 조사 보고서 1.4절](https://app.notion.com/p/2e83de21033682cda4fc0195345984a0)의 T1~T34를 대조했다. T1~T9는 이슈 표기와 맞춰 T01~T09로 적었다. 이 판본의 T15는 서버 응답 10초 제한이며, 상세 진입·키보드는 T17이다. 원문에 남은 추천 버튼 등 예전 UI는 현재 이슈의 구현 기준과 대조해 판정한다. 아래 표에는 기기 D에서 시작해 S23과 로컬 에뮬레이터에서 추가로 실행한 항목을 반영했다. `부분 확인`에는 이미 확인한 동작과 남은 조건을 함께 적었다.
+[테스트 케이스 조사 보고서 1.4절](https://app.notion.com/p/2e83de21033682cda4fc0195345984a0)의 T1~T34를 대조했다. T1~T9는 이슈 표기와 맞춰 T01~T09로 적었다. 이 판본의 T15는 서버 응답 10초 제한이며, 상세 진입·키보드는 T17이다. 원문에 남은 추천 버튼 등 예전 UI는 현재 이슈의 구현 기준과 대조해 판정한다. 아래 표에는 기기 D에서 시작해 S23과 로컬 에뮬레이터에서 추가로 실행한 항목을 반영했다. `부분 확인`에는 이미 확인한 동작과 남은 조건을 함께 적었다. 기기 A의 오프라인·쓰기 실패 결과는 [Note10 5G 검증 기록](issue-30-device-a-verification.md)에 있다.
 
 | 케이스 | 절차·기대값 | 적용 여부 | 실제 결과·판정 | 기기·조건·증거 |
 | --- | --- | --- | --- | --- |
