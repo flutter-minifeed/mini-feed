@@ -180,3 +180,99 @@ docs/#24-guideline
 - 쓰지 않는 패키지를 미리 추가
 - 당사자 확인 없이 다른 사람을 이슈 담당자로 지정
 - 이슈 없이 작업 시작
+
+## 저장소에서 개발 검사 실행
+
+아래 절차는 저장소 전체를 내려받아 로컬 에뮬레이터와 테스트 도구를 사용할 때의 명령입니다. 제출 앱은 README의 실행 절차대로 Android 기기에서 실행합니다.
+
+<details>
+<summary>피드·오프라인 통합 검사와 Firestore 규칙 검사</summary>
+
+### #13 피드 조회 확인
+
+- 첫 조회에서는 커서를 생략합니다. 다음 페이지를 요청할 때는 앞선 조회에서 받은 `nextCursor`를 그대로 전달합니다. 마지막 페이지에 글이 정확히 20개 있으면 다음 페이지가 비어 있을 때 목록이 끝난 것으로 판단합니다.
+- 새로고침 중에도 읽던 목록과 위치를 유지합니다. 새 글 알림을 눌러야 목록 맨 위로 이동합니다. 첫 페이지가 전부 새 글이면 새 글이 더 있을 수 있어 ‘20개 이상’으로 표시합니다. 자동 실시간 구독은 사용하지 않습니다.
+- 글쓰기를 취소하면 읽던 목록의 같은 위치로 돌아갑니다. 게시에 성공하면 첫 페이지를 다시 불러옵니다. 같은 글의 상세 화면을 다시 열 때도 해당 ID로 글을 새로 조회합니다.
+- 2026-11-19 로컬 검증에서 분석 오류는 없었고 Flutter 테스트 133개가 통과했습니다. 기존 테스트 1개는 건너뛰었습니다. Galaxy Note10 5G / Android 12(API 31)에서 로컬 Auth·Firestore 에뮬레이터의 글 45개를 조회하고 새 글 알림, 상세 화면 열기, 글쓰기 취소를 확인했습니다.
+
+USB 통합 검사는 로컬 데모 프로젝트만 사용합니다. 저장소 루트에서 Auth·Firestore 에뮬레이터를 켠 뒤 다른 터미널을 열어 데이터를 준비합니다. `adb`는 Android SDK의 `platform-tools`에 있습니다.
+
+```powershell
+npx --package firebase-tools@15.36.0 firebase emulators:start --only auth,firestore --project demo-minifeed-repositories
+```
+
+```powershell
+# 다른 터미널, 저장소 루트에서 실행
+$env:FIRESTORE_EMULATOR_HOST='127.0.0.1:8080'
+$env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'
+cd tests/firestore
+npm ci
+node seed-repository-fixtures.mjs
+cd ../../app
+flutter pub get --enforce-lockfile
+adb -s <기기_ID> reverse tcp:8080 tcp:8080
+adb -s <기기_ID> reverse tcp:9099 tcp:9099
+$env:MINIFEED_TEST_ARTIFACTS=Join-Path $env:TEMP 'minifeed-issue13-captures'
+flutter drive --no-pub --driver test_driver/feed_integration.dart --target integration_test/feed_server_device_test.dart -d <기기_ID>
+adb -s <기기_ID> reverse --remove tcp:8080
+adb -s <기기_ID> reverse --remove tcp:9099
+```
+
+데이터 준비 스크립트는 `demo-minifeed-repositories` 에뮬레이터 데이터를 초기화하므로 저장소 브라우저 테스트와 USB 검사는 따로 실행합니다. USB 검사는 자체 데모 설정을 사용하므로 실제 `.env`가 필요 없습니다. 지정한 폴더에서 캡처를 확인한 뒤 PR에 첨부합니다. 검사가 끝나면 에뮬레이터를 실행한 터미널에서 Ctrl+C를 누릅니다. Android 로컬 HTTP 연결은 debug 빌드의 localhost에서만 허용합니다.
+
+### #15 오프라인 확인
+
+- 피드를 한 번 불러온 뒤 연결을 끊고 새로고침하면 이전에 읽은 글이 그대로 남고 ‘오프라인이에요. 이전에 불러온 글을 보여주고 있어요.’라는 안내가 뜹니다. 한 번도 글을 불러오지 못했다면 빈 피드 대신 글을 불러올 수 없다는 안내가 보입니다.
+- 오프라인에서는 피드와 상세 화면이 10초마다 서버 연결을 확인합니다. ‘다시 시도’를 누르면 바로 확인합니다. 연결이 복구되면 ‘다시 연결됐어요. 최신 글을 불러왔어요.’라는 안내가 뜹니다. 새 글은 알림 칩으로만 표시해 읽던 위치를 유지합니다. 오프라인에서 새로고침해도 이미 보이던 글은 그대로 남습니다. 다시 연결됐다는 안내는 오프라인 상태에서 연결이 복구됐을 때만 뜹니다. 연결을 확인하다 시간이 초과되면 오프라인 안내를 유지하고 연결 확인을 계속합니다. 아래로 내려 다음 페이지를 읽다가 연결이 끊기면 캐시에 남은 글 일부를 목록에 덧붙이지 않습니다. 이때도 오프라인 안내와 ‘다시 불러오기’가 보입니다.
+- 오프라인에서 상세 화면을 열면 저장된 본문과 댓글 수만 보입니다. 댓글 목록에는 댓글을 불러올 수 없다는 안내가 나오고 입력칸에는 ‘연결되면 댓글을 쓸 수 있어요’가 표시되어 입력할 수 없습니다. 연결되면 댓글을 자동으로 다시 불러옵니다. 기기 캐시에도 없는 글은 불러올 수 없다는 안내가 뜨고 연결이 복구되면 글을 자동으로 다시 불러옵니다.
+
+USB로 연결한 실기기에서는 #13과 같은 로컬 데모 에뮬레이터를 사용합니다. 비행기 모드를 켜도 `adb reverse` 포트 연결은 유지되므로 앱의 Firestore 연결만 끊었다 다시 잇습니다. 실제 앱처럼 기기 저장소 캐시를 켜고 검사 전에 비웁니다. #13 절차대로 에뮬레이터와 데이터를 준비하고 `adb reverse`를 설정한 뒤 실행 대상과 캡처 폴더만 아래와 같이 바꿉니다.
+
+```powershell
+$env:MINIFEED_TEST_ARTIFACTS=Join-Path $env:TEMP 'minifeed-issue15-captures'
+flutter drive --no-pub --driver test_driver/feed_integration.dart --target integration_test/offline_device_test.dart -d <기기_ID>
+```
+
+캡처는 `01_feed_offline`, `02_feed_reconnected`, `03_detail_offline`, `04_detail_reconnected` 4장입니다.
+
+### #19 오프라인 좋아요 확인
+
+연결을 기다리던 좋아요를 다시 보낼 때 서버가 거부하거나 그사이 글이 삭제되는 경우는 팀 서버의 규칙과 데이터를 바꿔야 재현할 수 있습니다. 그래서 USB로 연결한 실기기에서 #13과 같은 로컬 데모 에뮬레이터로 확인합니다. 검사는 앱의 Firestore 연결을 끊고 상세에서 하트를 누른 뒤 피드로 나옵니다. `disableNetwork`는 좋아요 트랜잭션을 막지 않아서, 끊긴 동안의 좋아요 저장은 Firestore 저장소가 연결 없음에서 던지는 오류로 대신합니다. 에뮬레이터에서 그 글을 지운 뒤 연결을 다시 잇습니다. 이어서 다른 글의 하트를 누른 채 에뮬레이터 규칙을 쓰기 거부로 바꾸고 연결을 다시 잇습니다. 삭제가 확인되면 피드에서 카드가 사라지고, 쓰기 거부라면 카드가 남고 하트와 개수가 원래대로 돌아갑니다. 각 안내와 에뮬레이터의 서버 기록을 확인합니다. #13 절차대로 에뮬레이터와 데이터를 준비하고 `adb reverse`를 설정한 뒤 실행 대상과 캡처 폴더만 아래와 같이 바꿉니다.
+
+```powershell
+$env:MINIFEED_TEST_ARTIFACTS=Join-Path $env:TEMP 'minifeed-issue19-captures'
+flutter drive --no-pub --driver test_driver/feed_integration.dart --target integration_test/like_offline_device_test.dart -d <기기_ID>
+```
+
+캡처는 `01_detail_waiting`, `02_feed_waiting_after_leave`, `03_deleted_restored`, `04_offline_waiting`, `05_rejected_restored` 5장입니다. 검사가 글 하나를 지우고 규칙을 바꾸므로, 다시 실행할 때는 에뮬레이터를 다시 켜고 데이터를 다시 준비합니다.
+
+### #20 댓글 등록 실패 확인
+
+서버가 댓글을 거부하거나 10초 안에 응답하지 않는 경우는 팀 서버의 규칙을 바꾸거나 응답을 늦춰야 재현할 수 있습니다. 그래서 #19처럼 USB로 연결한 실기기에서 로컬 데모 에뮬레이터로 확인합니다. 검사는 상세에서 서버에 보내기 전 12초를 기다리는 댓글을 보내 10초 안내와 입력 유지를 확인하고, 늦게 저장되면 댓글이 한 번만 보이는지 서버 기록과 대조합니다. 이어서 에뮬레이터 규칙을 쓰기 거부로 바꾸고 댓글을 보내 실패 안내와 입력 유지, 서버 개수가 그대로인지 확인합니다. #13 절차대로 에뮬레이터와 데이터를 준비하고 `adb reverse`를 설정한 뒤 실행 대상과 캡처 폴더만 아래와 같이 바꿉니다.
+
+```powershell
+$env:MINIFEED_TEST_ARTIFACTS=Join-Path $env:TEMP 'minifeed-issue20-captures'
+flutter drive --no-pub --driver test_driver/feed_integration.dart --target integration_test/comment_failure_device_test.dart -d <기기_ID>
+```
+
+캡처는 `09_send_timeout`, `10_timeout_late_sent`, `08_send_failed` 3장입니다. 검사가 규칙을 바꾸고 #19 검사는 글을 지우므로, 다시 실행하거나 다른 검사를 이어서 실행할 때는 에뮬레이터를 다시 켜고 데이터를 다시 준비합니다.
+
+### 코드 분석과 Firestore 규칙 검사
+
+`app/`에서 `flutter analyze`로 코드를 분석하고 `flutter test`로 위젯 테스트를 실행합니다. 두 명령은 실제 Firebase 설정 없이도 실행할 수 있습니다. Android APK를 빌드할 때는 먼저 로컬 설정을 준비합니다.
+
+```powershell
+flutter build apk --debug --dart-define-from-file=../.env
+```
+
+Firestore 접근 규칙 테스트는 **Node.js 24.12.0 이상**·Firebase CLI·Java 21 이상을 준비한 뒤 `tests/firestore/`에서 `npm ci`, `npm test`로 실행합니다. 잠금 파일의 Firebase 패키지가 Node.js 24.12.0 이상을 요구합니다. GitHub Actions의 `Firestore rules` 작업도 Node.js 24.22.3 / Firebase CLI 15.36.0 / Java 25로 같은 명령을 실행합니다. `demo-minifeed-auth` 프로젝트의 로컬 에뮬레이터에서 프로필·게시글·좋아요·댓글 테스트를 순차 실행하며 실제 팀 서버에 쓰지 않습니다.
+
+Firestore 저장소 통합 검사를 실행하려면 Chrome을 준비하고 `app/`의 잠금 파일에 지정된 의존성을 설치합니다. 그런 다음 `tests/firestore/`에서 `npm run test:repositories`를 실행합니다. 테스트는 #16 규칙을 적용한 `demo-minifeed-repositories`용 Auth·Firestore 에뮬레이터에 연결합니다. Flutter SDK로 페이지 조회, 게시, 재시도, 댓글 읽기, 좋아요 설정·취소와 동시 요청, 댓글 등록·재시도와 동시 요청, 연결을 끊었다가 다시 이을 때의 캐시 조회를 검사합니다.
+
+게시·댓글 테스트와 페이지 조회 테스트는 각 테스트 파일을 실행하기 전에 에뮬레이터 데이터를 다시 준비합니다. Windows에서는 임시 러너가 Flutter 3.47.5 웹 러너의 CanvasKit URL 경로를 보정합니다. 실행 전에는 사용 중인 Flutter를 PATH에 등록하고 앱의 의존성을 설치합니다.
+
+앱과 서버 모두 Unicode 16의 글자 묶음을 세어 300자 제한을 적용합니다. Firestore의 `size()`만 쓰면 가족 이모지 300개처럼 앱에서 허용하는 글도 거부됩니다. Unicode 속성을 한 정규식에 모두 넣으면 에뮬레이터의 길이 제한을 넘습니다. 그래서 문자 속성을 먼저 짧은 기호로 바꾼 뒤 짧아진 패턴으로 글자 묶음을 셉니다. 이 방식은 무료 Firestore 규칙에서 실행할 수 있습니다.
+
+Firestore의 Unicode 글자 수 함수는 Dart `characters` 1.4.1이 사용하는 Unicode 16 데이터에서 생성합니다. 원본 데이터는 해당 패키지의 `third_party/Unicode_Consortium/`에 있습니다. 규칙을 다시 만들려면 저장소 루트에서 `python tests/firestore/generate_grapheme_rules.py <Unicode_16_데이터_폴더>`를 실행합니다. 명령 끝에 `--check`를 붙이면 파일을 쓰지 않고 생성 결과가 기존 규칙과 일치하는지 확인합니다.
+
+</details>
