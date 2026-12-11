@@ -1,0 +1,11 @@
+작성 기기
+2026-12-10 19:50:24.934 [DEBUG] like.send start desired=true
+2026-12-10 19:50:25.630 [INFO] like.send result=confirmed liked=true count=1
+2026-12-10 19:51:22.305 [DEBUG] like.send start desired=false
+2026-12-10 19:51:23.106 [INFO] like.send result=confirmed liked=false count=0
+2026-12-10 19:52:53.715 [DEBUG] post.delete start
+2026-12-10 19:52:54.165 [INFO] post.delete result=succeeded
+
+읽기 기기
+2026-12-10 19:53:02.825 [DEBUG] like.send start desired=true
+2026-12-10 19:53:03.474 [WARNING] like.send result=deleted

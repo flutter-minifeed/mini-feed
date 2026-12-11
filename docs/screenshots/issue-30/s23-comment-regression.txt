@@ -78,3 +78,15 @@ R32overlap | 두 요청 대기 후 작성자가 삭제. 실제 댓글 저장소 
 화면 판독: 삭제 안내 한 번, 확인 후 피드 복귀·대상 카드 없음
 Firestore REST: 원글 없음, 댓글 0건, 신고 0건
 firebase emulators:export overlap-firestore --only firestore --project demo-minifeed-qa30 → Export complete
+
+2b5aa966808c1cc4547d5670c5932ca2adc5a15d | 병합 후 S23 Ultra 최종 검증 | 로컬 Auth·Firestore
+2026-12-10 15:21:13.938 [DEBUG] detail.load start
+2026-12-10 15:21:15.185 [INFO] detail.load result=loaded comments=available commentCount=1 elapsedMs=1247
+2026-12-10 15:21:26.916 [DEBUG] detail.load start
+2026-12-10 15:21:27.153 [INFO] detail.load result=loaded comments=available commentCount=2 elapsedMs=237
+화면·Firestore 대조: 조회 거부 시 카드 1, 제목 댓글 1, 댓글 한 행. 정상 재진입 후 카드 2, 제목 댓글 2. 두 시점 모두 서버 댓글 수 2, 문서 2건.
+2026-12-10 15:21:46.449 [DEBUG] comment.send start
+2026-12-10 15:21:53.600 [DEBUG] report.send start
+2026-12-10 15:21:53.862 [WARNING] comment.send result=deleted
+2026-12-10 15:21:53.996 [WARNING] report.send result=postDeleted
+화면·Firestore 대조: 삭제 안내 한 번, 확인 후 피드 복귀·카드 제거. 원글 없음, 댓글 0건, 신고 0건.

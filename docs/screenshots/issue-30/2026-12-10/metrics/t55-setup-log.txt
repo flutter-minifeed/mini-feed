@@ -1,0 +1,2 @@
+2026-12-10 16:19:08.930 [DEBUG] comment.send start
+2026-12-10 16:19:09.119 [ERROR] comment.send result=failed cause=permissionDenied

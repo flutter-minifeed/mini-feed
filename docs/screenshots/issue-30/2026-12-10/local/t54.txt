@@ -1,0 +1,89 @@
+1 · T54-193644-01
+작성 에뮬레이터 1311.444563  5885  5885 I flutter : 2026-12-10 19:36:57.640 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+976.639701  4825  4825 I QA117Bench: QA117_PULL_T54-193644-01
+978.546451  2887  2887 I flutter : 2026-12-10 19:37:02.121 [DEBUG] feed.refresh start
+990.270649  2887  2887 I flutter : 2026-12-10 19:37:13.845 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=11724
+990.908302  2887  2887 I flutter : 2026-12-10 19:37:14.483 [INFO] feed.newPosts result=shown count=1
+991.863828  2887  2887 I flutter : QA117_VISIBLE T54-193644-01
+
+2 · T54-193644-02
+작성 에뮬레이터 1420.629193  5885  5885 I flutter : 2026-12-10 19:38:46.826 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1091.743532  5411  5411 I QA117Bench: QA117_PULL_T54-193644-02
+1094.595622  2887  2887 I flutter : 2026-12-10 19:38:58.170 [DEBUG] feed.refresh start
+1119.931628  2887  2887 I flutter : 2026-12-10 19:39:23.506 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=25335
+1121.135429  2887  2887 I flutter : 2026-12-10 19:39:24.710 [INFO] feed.newPosts result=shown count=1
+1122.845566  2887  2887 I flutter : QA117_VISIBLE T54-193644-02
+
+3 · T54-193644-03
+작성 에뮬레이터 1469.759668  5885  5885 I flutter : 2026-12-10 19:39:35.956 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1135.887806  5654  5654 I QA117Bench: QA117_PULL_T54-193644-03
+1136.789635  2887  2887 I flutter : 2026-12-10 19:39:40.359 [DEBUG] feed.refresh start
+1154.207253  2887  2887 I flutter : 2026-12-10 19:39:57.780 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=17421
+1154.786883  2887  2887 I flutter : 2026-12-10 19:39:58.361 [INFO] feed.newPosts result=shown count=1
+1156.127865  2887  2887 I flutter : QA117_VISIBLE T54-193644-03
+
+4 · T54-193644-04
+작성 에뮬레이터 1503.254817  5885  5885 I flutter : 2026-12-10 19:40:09.451 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1168.067466  5873  5873 I QA117Bench: QA117_PULL_T54-193644-04
+1168.863017  2887  2887 I flutter : 2026-12-10 19:40:12.437 [DEBUG] feed.refresh start
+1179.608449  2887  2887 I flutter : 2026-12-10 19:40:23.183 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=10745
+1180.251451  2887  2887 I flutter : 2026-12-10 19:40:23.826 [INFO] feed.newPosts result=shown count=1
+1181.355792  2887  2887 I flutter : QA117_VISIBLE T54-193644-04
+
+5 · T54-193644-05
+작성 에뮬레이터 1528.855554  5885  5885 I flutter : 2026-12-10 19:40:35.052 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1196.349458  6011  6011 I QA117Bench: QA117_PULL_T54-193644-05
+1197.950597  2887  2887 I flutter : 2026-12-10 19:40:41.525 [DEBUG] feed.refresh start
+1219.598754  2887  2887 I flutter : 2026-12-10 19:41:03.173 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=21674
+Android: minifeed isn't responding. 새 글 알림 터치에 ADB 45초 타임아웃.
+
+6 · T54-193644-06
+작성 에뮬레이터 1918.182701  5885  5885 I flutter : 2026-12-10 19:47:04.380 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1583.042424  8244  8244 I QA117Bench: QA117_PULL_T54-193644-06
+1585.076705  6920  6920 I flutter : 2026-12-10 19:47:08.612 [DEBUG] feed.refresh start
+1604.905495  6920  6920 I flutter : 2026-12-10 19:47:28.480 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=19868
+1606.478288  6920  6920 I flutter : 2026-12-10 19:47:30.053 [INFO] feed.newPosts result=shown count=1
+1608.534025  6920  6920 I flutter : QA117_VISIBLE T54-193644-06
+
+7 · T54-193644-07
+작성 에뮬레이터 1951.765897  5885  5885 I flutter : 2026-12-10 19:47:37.963 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1616.655707  8331  8331 I QA117Bench: QA117_PULL_T54-193644-07
+1617.718205  6920  6920 I flutter : 2026-12-10 19:47:41.291 [DEBUG] feed.refresh start
+1633.999645  6920  6920 I flutter : 2026-12-10 19:47:57.567 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=16275
+1634.618608  6920  6920 I flutter : 2026-12-10 19:47:58.190 [INFO] feed.newPosts result=shown count=1
+1635.393578  6920  6920 I flutter : QA117_VISIBLE T54-193644-07
+
+8 · T54-193644-08
+작성 에뮬레이터 1979.820141  5885  5885 I flutter : 2026-12-10 19:48:06.016 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1645.670367  8367  8367 I QA117Bench: QA117_PULL_T54-193644-08
+1647.045873  6920  6920 I flutter : 2026-12-10 19:48:10.620 [DEBUG] feed.refresh start
+1676.164274  6920  6920 I flutter : 2026-12-10 19:48:39.739 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=29118
+1678.825407  6920  6920 I flutter : 2026-12-10 19:48:42.400 [INFO] feed.newPosts result=shown count=1
+1682.604254  6920  6920 I flutter : QA117_VISIBLE T54-193644-08
+
+9 · T54-193644-09
+작성 에뮬레이터 2069.159512  5885  5885 I flutter : 2026-12-10 19:49:35.356 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1733.819344  8490  8490 I QA117Bench: QA117_PULL_T54-193644-09
+1734.752726  6920  6920 I flutter : 2026-12-10 19:49:38.327 [DEBUG] feed.refresh start
+1744.826721  6920  6920 I flutter : 2026-12-10 19:49:48.401 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=10073
+1745.430380  6920  6920 I flutter : 2026-12-10 19:49:49.005 [INFO] feed.newPosts result=shown count=1
+1746.149215  6920  6920 I flutter : QA117_VISIBLE T54-193644-09
+
+10 · T54-193644-10
+작성 에뮬레이터 2088.952600  5885  5885 I flutter : 2026-12-10 19:49:55.150 [INFO] post.publish result=succeeded
+읽는 에뮬레이터
+1754.063729  8566  8566 I QA117Bench: QA117_PULL_T54-193644-10
+1754.980476  6920  6920 I flutter : 2026-12-10 19:49:58.555 [DEBUG] feed.refresh start
+1767.522652  6920  6920 I flutter : 2026-12-10 19:50:11.097 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=12541
+1767.968893  6920  6920 I flutter : 2026-12-10 19:50:11.543 [INFO] feed.newPosts result=shown count=1
+1768.612162  6920  6920 I flutter : QA117_VISIBLE T54-193644-10
+

@@ -1,0 +1,6 @@
+Galaxy S23 Ultra · Android 16 / API 36 · 앱 소스 5036255 · 로컬 Firebase
+삼성 키보드 ㅎ·ㅏ·ㄴ·ㄱ·ㅡ·ㄹ → 입력칸 한글 → 댓글 보내기 1회
+2026-12-10 19:06:35.406 [DEBUG] comment.send start
+2026-12-10 19:06:35.621 [INFO] comment.send result=sent
+화면: 댓글 0 → 댓글 1, 새 댓글 한글, 전송 후 입력칸 비어 있음
+Firestore REST: 기존 글 본문 한글, commentCount 0 → 1, 하위 문서 0 → 1, 댓글 본문 한글

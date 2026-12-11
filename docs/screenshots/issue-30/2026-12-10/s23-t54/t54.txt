@@ -1,0 +1,110 @@
+1 · T54-S23-200515-01
+작성 에뮬레이터
+3021.741109  5885  5885 I flutter : 2026-12-10 20:05:27.938 [DEBUG] post.publish start
+3022.843850  5885  5885 I flutter : 2026-12-10 20:05:29.041 [INFO] post.publish result=succeeded
+S23 Ultra
+54940.148193 30294 30294 I QA117Bench: QA117_PULL_T54-S23-200515-01
+54940.793891 30041 30041 I flutter : 2026-12-10 20:05:37.788 [DEBUG] feed.refresh start
+54941.464131 30041 30041 I flutter : 2026-12-10 20:05:38.458 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=670
+54941.744460 30041 30041 I flutter : 2026-12-10 20:05:38.738 [INFO] feed.newPosts result=shown count=1
+54941.814444 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-01
+
+2 · T54-S23-200515-02
+작성 에뮬레이터
+3035.929583  5885  5885 I flutter : 2026-12-10 20:05:42.125 [DEBUG] post.publish start
+3037.355487  5885  5885 I flutter : 2026-12-10 20:05:43.552 [INFO] post.publish result=succeeded
+S23 Ultra
+54955.223589 30398 30398 I QA117Bench: QA117_PULL_T54-S23-200515-02
+54955.873940 30041 30041 I flutter : 2026-12-10 20:05:52.868 [DEBUG] feed.refresh start
+54956.496264 30041 30041 I flutter : 2026-12-10 20:05:53.490 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=622
+54956.729310 30041 30041 I flutter : 2026-12-10 20:05:53.723 [INFO] feed.newPosts result=shown count=1
+54956.796083 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-02
+
+3 · T54-S23-200515-03
+작성 에뮬레이터
+3046.018823  5885  5885 I flutter : 2026-12-10 20:05:52.216 [DEBUG] post.publish start
+3046.911254  5885  5885 I flutter : 2026-12-10 20:05:53.108 [INFO] post.publish result=succeeded
+S23 Ultra
+54964.116788 30437 30437 I QA117Bench: QA117_PULL_T54-S23-200515-03
+54964.770398 30041 30041 I flutter : 2026-12-10 20:06:01.764 [DEBUG] feed.refresh start
+54965.579976 30041 30041 I flutter : 2026-12-10 20:06:02.574 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=809
+54965.857498 30041 30041 I flutter : 2026-12-10 20:06:02.851 [INFO] feed.newPosts result=shown count=1
+54965.922979 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-03
+
+4 · T54-S23-200515-04
+작성 에뮬레이터
+3055.274255  5885  5885 I flutter : 2026-12-10 20:06:01.471 [DEBUG] post.publish start
+3056.350033  5885  5885 I flutter : 2026-12-10 20:06:02.547 [INFO] post.publish result=succeeded
+S23 Ultra
+54974.031160 30517 30517 I QA117Bench: QA117_PULL_T54-S23-200515-04
+54974.667264 30041 30041 I flutter : 2026-12-10 20:06:11.661 [DEBUG] feed.refresh start
+54975.116689 30041 30041 I flutter : 2026-12-10 20:06:12.110 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=449
+54975.379492 30041 30041 I flutter : 2026-12-10 20:06:12.373 [INFO] feed.newPosts result=shown count=1
+54975.441654 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-04
+
+5 · T54-S23-200515-05
+작성 에뮬레이터
+3064.335204  5885  5885 I flutter : 2026-12-10 20:06:10.532 [DEBUG] post.publish start
+3065.167965  5885  5885 I flutter : 2026-12-10 20:06:11.365 [INFO] post.publish result=succeeded
+S23 Ultra
+54982.282145 30586 30586 I QA117Bench: QA117_PULL_T54-S23-200515-05
+54982.924305 30041 30041 I flutter : 2026-12-10 20:06:19.918 [DEBUG] feed.refresh start
+54983.450148 30041 30041 I flutter : 2026-12-10 20:06:20.444 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=525
+54983.680382 30041 30041 I flutter : 2026-12-10 20:06:20.674 [INFO] feed.newPosts result=shown count=1
+54983.739724 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-05
+
+6 · T54-S23-200515-06
+작성 에뮬레이터
+3072.488954  5885  5885 I flutter : 2026-12-10 20:06:18.686 [DEBUG] post.publish start
+3073.355095  5885  5885 I flutter : 2026-12-10 20:06:19.549 [INFO] post.publish result=succeeded
+S23 Ultra
+54990.634008 30625 30625 I QA117Bench: QA117_PULL_T54-S23-200515-06
+54991.281312 30041 30041 I flutter : 2026-12-10 20:06:28.275 [DEBUG] feed.refresh start
+54991.859858 30041 30041 I flutter : 2026-12-10 20:06:28.854 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=578
+54992.171854 30041 30041 I flutter : 2026-12-10 20:06:29.166 [INFO] feed.newPosts result=shown count=1
+54992.227854 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-06
+
+7 · T54-S23-200515-07
+작성 에뮬레이터
+3082.122116  5885  5885 I flutter : 2026-12-10 20:06:28.319 [DEBUG] post.publish start
+3083.005682  5885  5885 I flutter : 2026-12-10 20:06:29.203 [INFO] post.publish result=succeeded
+S23 Ultra
+55000.257536 30689 30689 I QA117Bench: QA117_PULL_T54-S23-200515-07
+55000.912274 30041 30041 I flutter : 2026-12-10 20:06:37.906 [DEBUG] feed.refresh start
+55001.390733 30041 30041 I flutter : 2026-12-10 20:06:38.384 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=478
+55001.601333 30041 30041 I flutter : 2026-12-10 20:06:38.595 [INFO] feed.newPosts result=shown count=1
+55001.651670 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-07
+
+8 · T54-S23-200515-08
+작성 에뮬레이터
+3090.911913  5885  5885 I flutter : 2026-12-10 20:06:37.109 [DEBUG] post.publish start
+3091.999018  5885  5885 I flutter : 2026-12-10 20:06:38.193 [INFO] post.publish result=succeeded
+S23 Ultra
+55009.161131 30737 30737 I QA117Bench: QA117_PULL_T54-S23-200515-08
+55009.811935 30041 30041 I flutter : 2026-12-10 20:06:46.806 [DEBUG] feed.refresh start
+55010.364681 30041 30041 I flutter : 2026-12-10 20:06:47.358 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=552
+55010.596949 30041 30041 I flutter : 2026-12-10 20:06:47.591 [INFO] feed.newPosts result=shown count=1
+55010.650496 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-08
+
+9 · T54-S23-200515-09
+작성 에뮬레이터
+3099.992735  5885  5885 I flutter : 2026-12-10 20:06:46.189 [DEBUG] post.publish start
+3101.019748  5885  5885 I flutter : 2026-12-10 20:06:47.216 [INFO] post.publish result=succeeded
+S23 Ultra
+55018.897932 30871 30871 I QA117Bench: QA117_PULL_T54-S23-200515-09
+55019.546275 30041 30041 I flutter : 2026-12-10 20:06:56.540 [DEBUG] feed.refresh start
+55020.067205 30041 30041 I flutter : 2026-12-10 20:06:57.061 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=520
+55020.349240 30041 30041 I flutter : 2026-12-10 20:06:57.343 [INFO] feed.newPosts result=shown count=1
+55020.403077 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-09
+
+10 · T54-S23-200515-10
+작성 에뮬레이터
+3110.816588  5885  5885 I flutter : 2026-12-10 20:06:57.013 [DEBUG] post.publish start
+3111.879933  5885  5885 I flutter : 2026-12-10 20:06:58.075 [INFO] post.publish result=succeeded
+S23 Ultra
+55029.243931 30911 30911 I QA117Bench: QA117_PULL_T54-S23-200515-10
+55029.895010 30041 30041 I flutter : 2026-12-10 20:07:06.889 [DEBUG] feed.refresh start
+55030.374263 30041 30041 I flutter : 2026-12-10 20:07:07.368 [INFO] feed.refresh result=loaded source=server count=20 retained=false newPosts=1 elapsedMs=479
+55030.605616 30041 30041 I flutter : 2026-12-10 20:07:07.599 [INFO] feed.newPosts result=shown count=1
+55030.657331 30041 30041 I flutter : QA117_VISIBLE T54-S23-200515-10
+

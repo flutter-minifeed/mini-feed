@@ -1,0 +1,12 @@
+2026-12-10 19:31:25.535 [DEBUG] report.send start
+2026-12-10 19:31:26.884 [ERROR] report.send result=failed cause=permissionDenied
+2026-12-10 19:31:26.894 [ERROR] report.send result=failed cause=permissionDenied
+2026-12-10 19:31:37.161 [DEBUG] report.send start
+2026-12-10 19:31:37.533 [INFO] report.send result=succeeded
+2026-12-10 19:31:37.535 [INFO] report.send result=succeeded
+2026-12-10 19:32:15.065 [DEBUG] report.send start
+2026-12-10 19:32:16.108 [ERROR] report.send result=failed cause=permissionDenied
+2026-12-10 19:32:16.109 [ERROR] report.send result=failed cause=permissionDenied
+2026-12-10 19:32:27.653 [DEBUG] report.send start
+2026-12-10 19:32:28.093 [INFO] report.send result=succeeded
+2026-12-10 19:32:28.100 [INFO] report.send result=succeeded

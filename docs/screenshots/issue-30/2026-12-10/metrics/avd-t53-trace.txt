@@ -1,0 +1,34 @@
+  2027.930064  5936  5936 I QA117Bench: QA117_1796886900986063900_1
+  2033.823255  5944  5944 I flutter : 2026-12-10 16:15:06.471 [DEBUG] session.start
+  2039.291414  5944  5944 I flutter : 2026-12-10 16:15:11.951 [INFO] session.finish result=ready elapsedMs=5490
+  2039.394015  5944  5944 I flutter : 2026-12-10 16:15:12.054 [DEBUG] feed.firstPage start
+  2048.333224  5944  5944 I flutter : 2026-12-10 16:15:20.992 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=8937
+  2049.698674  5944  5944 I flutter : QA117_FIRST_CARD_FRAME
+
+  2050.568334  6144  6144 I QA117Bench: QA117_1796886923675523200_2
+  2057.433042  6153  6153 I flutter : 2026-12-10 16:15:30.076 [DEBUG] session.start
+  2063.113872  6153  6153 I flutter : 2026-12-10 16:15:35.774 [INFO] session.finish result=ready elapsedMs=5704
+  2063.232339  6153  6153 I flutter : 2026-12-10 16:15:35.892 [DEBUG] feed.firstPage start
+  2071.766098  6153  6153 I flutter : 2026-12-10 16:15:44.425 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=8532
+  2072.322152  6153  6153 I flutter : QA117_FIRST_CARD_FRAME
+
+  2073.066834  6339  6339 I QA117Bench: QA117_1796886946143754900_3
+  2079.724064  6350  6350 I flutter : 2026-12-10 16:15:52.371 [DEBUG] session.start
+  2087.316409  6350  6350 I flutter : 2026-12-10 16:15:59.976 [INFO] session.finish result=ready elapsedMs=7600
+  2087.523263  6350  6350 I flutter : 2026-12-10 16:16:00.183 [DEBUG] feed.firstPage start
+  2104.101646  6350  6350 I flutter : 2026-12-10 16:16:16.760 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=16576
+  2105.383633  6350  6350 I flutter : QA117_FIRST_CARD_FRAME
+
+  2106.064309  6536  6536 I QA117Bench: QA117_1796886979048689100_4
+  2120.986518  6547  6547 I flutter : 2026-12-10 16:16:33.491 [DEBUG] session.start
+  2149.260139  6547  6547 I flutter : 2026-12-10 16:17:01.919 [INFO] session.finish result=ready elapsedMs=28476
+  2149.491226  6547  6547 I flutter : 2026-12-10 16:17:02.151 [DEBUG] feed.firstPage start
+  2170.599801  6547  6547 I flutter : 2026-12-10 16:17:23.259 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=21108
+  2171.539934  6547  6547 I flutter : QA117_FIRST_CARD_FRAME
+
+  2208.909542  6744  6744 I QA117Bench: QA117_1796887082030505500_5
+  2213.791924  6751  6751 I flutter : 2026-12-10 16:18:06.443 [DEBUG] session.start
+  2217.850677  6751  6751 I flutter : 2026-12-10 16:18:10.510 [INFO] session.finish result=ready elapsedMs=4069
+  2217.942899  6751  6751 I flutter : 2026-12-10 16:18:10.603 [DEBUG] feed.firstPage start
+  2221.510102  6751  6751 I flutter : 2026-12-10 16:18:14.170 [INFO] feed.firstPage result=loaded source=server count=20 retained=false newPosts=0 elapsedMs=3567
+  2221.878060  6751  6751 I flutter : QA117_FIRST_CARD_FRAME

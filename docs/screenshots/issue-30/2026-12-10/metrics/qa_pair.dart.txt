@@ -1,0 +1,102 @@
+import 'package:flutter/foundation.dart' show debugPrintSynchronously;
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/widgets.dart';
+
+import 'widgets/post_card.dart';
+import 'widgets/comment_tile.dart';
+
+import 'package:flutter/gestures.dart';
+
+import 'main.dart' as app;
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  await FirebaseAuth.instance.useAuthEmulator(
+    '127.0.0.1',
+    9099,
+    automaticHostMapping: false,
+  );
+  FirebaseFirestore.instance.useFirestoreEmulator(
+    '127.0.0.1',
+    8080,
+    automaticHostMapping: false,
+  );
+  var firstCardSeen = false;
+  WidgetsBinding.instance.addPersistentFrameCallback((_) {
+    if (firstCardSeen) return;
+    void visit(Element e) {
+      if (firstCardSeen) return;
+      final w = e.widget;
+      if (w is PostCard && w.post.body == 'QA117-T53-latest') {
+        firstCardSeen = true;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => debugPrintSynchronously('QA117_FIRST_CARD_FRAME'),
+        );
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    final view = WidgetsBinding.instance.rootElement;
+    if (view != null) visit(view);
+  });
+  final watch = Stopwatch()..start();
+  int? lastTouch;
+  bool? lastLiked;
+  final shownComments = <String>{};
+  GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
+    if (event is PointerUpEvent) {
+      lastTouch = watch.elapsedMicroseconds;
+      debugPrintSynchronously('QA117_UP');
+    }
+  });
+  WidgetsBinding.instance.addPersistentFrameCallback((_) {
+    final start = lastTouch;
+    if (start == null) return;
+    void visit(Element e) {
+      if (!e.mounted) return;
+      final w = e.widget;
+      if (w is Offstage && w.offstage) return;
+      if (w is PostCard &&
+          w.onOpen == null &&
+          w.post.body.startsWith('QA117-speed')) {
+        if (lastLiked != w.post.likedByMe) {
+          lastLiked = w.post.likedByMe;
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => debugPrintSynchronously(
+              'QA117_LIKE body=${w.post.body} liked=${w.post.likedByMe} uiUs=${watch.elapsedMicroseconds - start}',
+            ),
+          );
+        }
+      }
+      if (w is CommentTile &&
+          w.comment.body.startsWith('QA117-c') &&
+          !shownComments.contains(w.comment.body)) {
+        final box = e.findRenderObject();
+        if (box is RenderBox && box.hasSize && box.attached) {
+          final y = box.localToGlobal(box.size.center(Offset.zero)).dy;
+          final view = View.of(e);
+          final bottom =
+              (view.physicalSize.height - view.viewInsets.bottom) /
+              view.devicePixelRatio;
+          if (y > 0 && y < bottom) {
+            shownComments.add(w.comment.body);
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => debugPrintSynchronously(
+                'QA117_COMMENT body=${w.comment.body} uiUs=${watch.elapsedMicroseconds - start}',
+              ),
+            );
+          }
+        }
+      }
+      e.visitChildren(visit);
+    }
+
+    final element = WidgetsBinding.instance.rootElement;
+    if (element != null) visit(element);
+  });
+  await app.main();
+}
