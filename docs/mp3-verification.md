@@ -47,4 +47,4 @@
 | --- | --- |
 | ZIP 루트와 앱 소스 | 저장소에 `app/`, `README.md`, `GUIDELINES.md`, `.env.example`이 있다. ZIP에서는 이 항목과 `screenshots/`가 첫 단계에 보여야 한다. 실제 설정·서명 파일, 캐시·빌드 결과, `docs/`, 선택 제출인 `prompts_log.md`는 제외한다. |
 | 제출 캡처 | 팀원이 본인 기기로 촬영해 루트 `screenshots/`를 채운다. 두 기기의 좋아요·댓글 동기화, 신고 접수 화면과 해당 글의 서버 기록이 필요하다. `01_`부터 번호를 붙이고 총 12장 이하, 한 장 2MB 이하로 맞춘다. [배포 후 촬영 요청 #119](https://github.com/flutter-minifeed/mini-feed/issues/119) |
-| 재현·LMS | [#31](https://github.com/flutter-minifeed/mini-feed/issues/31)에 다른 팀원이 새 폴더에서 같은 ZIP을 풀어 README대로 USB 실기기에서 실행한 기록, 파일·민감정보 점검, LMS 공지와 실제 업로드 결과를 남긴다. 현재 이 세 항목의 완료 기록은 없다. |
+| 재현·AI-ANT | [#31](https://github.com/flutter-minifeed/mini-feed/issues/31)에 다른 팀원이 새 폴더에서 같은 ZIP을 풀어 README대로 USB 실기기에서 실행한 기록, 파일·민감정보 점검, AI-ANT 공지와 실제 업로드 결과를 남긴다. 현재 이 세 항목의 완료 기록은 없다. |
