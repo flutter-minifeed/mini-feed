@@ -2,7 +2,7 @@
 
 팀 내부 검증 기록 · 2026-12-10 Galaxy S23 Ultra와 Android 15 에뮬레이터 재실행
 
-MP3 기능 검증과 제출 증거는 [#25](https://github.com/flutter-minifeed/mini-feed/issues/25), ZIP 재현과 LMS 업로드는 [#31](https://github.com/flutter-minifeed/mini-feed/issues/31)에서 정리한다. 이 문서는 [#30](https://github.com/flutter-minifeed/mini-feed/issues/30)의 공통 실행본, 기기별 결과, 측정값을 모으는 데 쓴다.
+MP3 기능 검증과 제출 증거는 [#25](https://github.com/flutter-minifeed/mini-feed/issues/25), ZIP 재현과 AI-ANT 업로드는 [#31](https://github.com/flutter-minifeed/mini-feed/issues/31)에서 정리한다. 이 문서는 [#30](https://github.com/flutter-minifeed/mini-feed/issues/30)의 공통 실행본, 기기별 결과, 측정값을 모으는 데 쓴다.
 
 ## 최종 검증 실행 순서
 
