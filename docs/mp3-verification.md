@@ -6,11 +6,11 @@
 
 | 평가 항목 | 확인 결과 | 근거 |
 | --- | --- | --- |
-| 1. 좋아요 토글·중복 방지·기기 간 동기화 | 팀 서버의 같은 글에 두 기기가 하트를 한 번씩 누른 뒤 상세를 다시 열었다. 양쪽 좋아요 2개, 서버 개수 2와 좋아요 문서 2건이 일치했다. | [S23](../screenshots/01_like_s23.png) · [에뮬레이터](../screenshots/02_like_emulator.png) · [토글 취소·연타 검증](https://github.com/flutter-minifeed/mini-feed/pull/75) |
-| 2. 댓글 작성·목록 | S23에서 보낸 `MP3-comment-01`이 두 기기의 같은 글에 한 행씩 보였고, 서버의 댓글 개수와 문서 수는 각각 1이었다. | [S23](../screenshots/03_comment_s23.png) · [에뮬레이터](../screenshots/04_comment_emulator.png) |
-| 3. 신고 사유의 서버 저장 | **팀 서버 미충족.** S23에서 스팸을 선택한 뒤 전송하자 권한 거부 안내와 선택한 사유가 남았고, 같은 글의 서버 신고는 0건이었다. 12월 10일 로컬 Firebase에서는 접수 안내와 `reason=spam` 한 건을 확인했다. | [팀 서버 실패](../screenshots/06_report_denied_team.png) · [로컬 접수](../screenshots/07_report_received_local.png) · [조회 원본](screenshots/issue-30/2026-12-10/pair/server.json) |
+| 1. 좋아요 토글·중복 방지·기기 간 동기화 | 팀 서버의 같은 글에 두 기기가 하트를 한 번씩 누른 뒤 상세를 다시 열었다. 양쪽 좋아요 2개, 서버 개수 2와 좋아요 문서 2건이 일치했다. | [토글·중복 검증](https://github.com/flutter-minifeed/mini-feed/pull/75) |
+| 2. 댓글 작성·목록 | S23에서 보낸 `MP3-comment-01`이 두 기기의 같은 글에 한 행씩 보였고, 서버의 댓글 개수와 문서 수는 각각 1이었다. | [댓글 기능 검증](https://github.com/flutter-minifeed/mini-feed/pull/97) · 아래 실행 로그 |
+| 3. 신고 사유의 서버 저장 | **팀 서버 미충족.** S23에서 스팸을 선택한 뒤 전송하자 권한 거부 안내와 선택한 사유가 남았고, 같은 글의 서버 신고는 0건이었다. 12월 10일 로컬 Firebase에서는 접수 안내와 `reason=spam` 한 건을 확인했다. | 아래 신고 로그 · [로컬 서버 조회 원본](screenshots/issue-30/2026-12-10/pair/server.json) |
 | 4. 가이드라인·제출물 민감정보 | 가이드라인에 금지 콘텐츠, 신고 접수·처리, 좋아요·댓글·신고 기록의 공개 범위와 이유가 있다. 실제 ZIP에서 키·토큰·서명 파일 제외 여부를 확인하는 단계가 남았다. | [GUIDELINES.md](../GUIDELINES.md) · [ZIP 점검 이슈](https://github.com/flutter-minifeed/mini-feed/issues/31) |
-| 5. 입력·캡처의 개인정보 | 선정한 PNG 8장을 열어 시험 문구와 익명 닉네임을 확인했다. 실명·연락처·실제 인물 사진은 보이지 않았다. | [제출 캡처](../screenshots/) |
+| 5. 입력·캡처의 개인정보 | 이번 실행에는 시험 문구와 익명 닉네임을 사용했다. 최종 캡처를 선정한 뒤 실명·연락처·실제 인물 사진 노출 여부를 확인한다. | [제출 기준](mp3.md) |
 | 6. README 실행 절차·확인 방법 | Flutter 버전, Firebase 설정, 기기별 실행 명령과 좋아요·댓글·신고 확인 절차가 있다. 다른 팀원이 ZIP을 풀어 실행하는 절차는 #31에서 확인한다. | [실행 절차](../README.md#실행-절차) · [확인 방법](../README.md#확인-방법) |
 
 ## 실행 환경과 실패 조건
@@ -46,5 +46,5 @@
 | 항목 | 현재 상태 |
 | --- | --- |
 | ZIP 루트와 앱 소스 | 저장소에 `app/`, `README.md`, `GUIDELINES.md`, `.env.example`이 있다. ZIP에서는 이 항목과 `screenshots/`가 첫 단계에 보여야 한다. 실제 설정·서명 파일, 캐시·빌드 결과, `docs/`, 선택 제출인 `prompts_log.md`는 제외한다. |
-| 제출 캡처 | 루트에 번호순 PNG 8장, 장당 2MB 이하. 01~04는 팀 서버 두 기기 동기화, 05~06은 팀 서버 신고 선택·거부다. 07~08은 로컬 접수와 당시 Firestore 조회 원본을 연 화면이다. 팀 서버 신고 재검증 후 성공 화면과 저장 기록을 제출본에 반영해야 한다. |
+| 제출 캡처 | 팀원이 본인 기기로 촬영해 루트 `screenshots/`를 채운다. 두 기기의 좋아요·댓글 동기화, 신고 접수 화면과 해당 글의 서버 기록이 필요하다. `01_`부터 번호를 붙이고 총 12장 이하, 한 장 2MB 이하로 맞춘다. [배포 후 촬영 요청 #119](https://github.com/flutter-minifeed/mini-feed/issues/119) |
 | 재현·LMS | [#31](https://github.com/flutter-minifeed/mini-feed/issues/31)에 다른 팀원이 새 폴더에서 같은 ZIP을 풀어 README대로 USB 실기기에서 실행한 기록, 파일·민감정보 점검, LMS 공지와 실제 업로드 결과를 남긴다. 현재 이 세 항목의 완료 기록은 없다. |
