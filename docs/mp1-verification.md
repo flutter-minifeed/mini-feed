@@ -451,15 +451,15 @@ sxngwxn과 titanfall7274의 상세 결과는 위 각 검사 절에 있습니다.
 
 | 점검 | 확인 결과 | 대표 캡처 |
 | --- | --- | --- |
-| 피드·스크롤 | 첫 글과 마지막 글까지 표시, 본문·작성자·날짜·반응 수 확인 | [01_feed.png](../screenshots/01_feed.png), [02_feed_bottom.png](../screenshots/02_feed_bottom.png) |
-| 본문·댓글 상세 진입 | 본문은 키보드 없이 상세 진입, 댓글 아이콘은 같은 글의 입력창·키보드 표시. 상단 뒤로 버튼으로 피드 복귀 | [03_detail.png](../screenshots/03_detail.png), [04_detail_keyboard.png](../screenshots/04_detail_keyboard.png) |
-| 빈 글·공백 | 빈 글과 공백 3자 모두 게시 비활성 | [05_write_empty.png](../screenshots/05_write_empty.png) |
-| 299·300·301자 | A 299자 뒤 B로 300자, 추가 C 차단·빨간 카운터 유지 | [06_write_301_blocked.png](../screenshots/06_write_301_blocked.png) |
-| 한글 조합 | 삼성 키보드에서 A 299자 뒤 ㄱ → 가, 300자 유지 | [07_write_korean_300.png](../screenshots/07_write_korean_300.png) |
-| 실제 301자 붙여넣기 | `가나다라마바사아자차` 30회 + `끝`을 로컬 페이지에서 복사 후 Paste 메뉴로 입력. 끝은 제외되고 차로 끝나는 300자 | [08_write_paste_301.png](../screenshots/08_write_paste_301.png) |
-| 작성 취소 | 계속 쓰기는 A 299자+가 유지, 버리기는 피드 복귀 | [09_discard.png](../screenshots/09_discard.png) |
-| 새 글·공백·줄바꿈 | 앞뒤 공백 각 2칸인 두 줄 33자 입력 후 1회 게시. 공백 제거·내부 줄바꿈 유지, 피드 최상단 새 글 1개와 방금 전 표시 | [10_write_before_post.png](../screenshots/10_write_before_post.png), [11_feed_new_post.png](../screenshots/11_feed_new_post.png) |
-| 새 글 상세·상대 시간 | 같은 두 줄 본문·댓글 0개, 게시 약 85초 뒤 상세를 다시 열어 1분 전 확인. 나머지 시간 경계는 단위 테스트로 확인 | [12_detail_new_post.png](../screenshots/12_detail_new_post.png) |
+| 피드·스크롤 | 첫 글과 마지막 글까지 표시, 본문·작성자·날짜·반응 수 확인 | [01_feed.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/01_feed.png), [02_feed_bottom.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/02_feed_bottom.png) |
+| 본문·댓글 상세 진입 | 본문은 키보드 없이 상세 진입, 댓글 아이콘은 같은 글의 입력창·키보드 표시. 상단 뒤로 버튼으로 피드 복귀 | [03_detail.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/03_detail.png), [04_detail_keyboard.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/04_detail_keyboard.png) |
+| 빈 글·공백 | 빈 글과 공백 3자 모두 게시 비활성 | [05_write_empty.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/05_write_empty.png) |
+| 299·300·301자 | A 299자 뒤 B로 300자, 추가 C 차단·빨간 카운터 유지 | [06_write_301_blocked.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/06_write_301_blocked.png) |
+| 한글 조합 | 삼성 키보드에서 A 299자 뒤 ㄱ → 가, 300자 유지 | [07_write_korean_300.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/07_write_korean_300.png) |
+| 실제 301자 붙여넣기 | `가나다라마바사아자차` 30회 + `끝`을 로컬 페이지에서 복사 후 Paste 메뉴로 입력. 끝은 제외되고 차로 끝나는 300자 | [08_write_paste_301.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/08_write_paste_301.png) |
+| 작성 취소 | 계속 쓰기는 A 299자+가 유지, 버리기는 피드 복귀 | [09_discard.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/09_discard.png) |
+| 새 글·공백·줄바꿈 | 앞뒤 공백 각 2칸인 두 줄 33자 입력 후 1회 게시. 공백 제거·내부 줄바꿈 유지, 피드 최상단 새 글 1개와 방금 전 표시 | [10_write_before_post.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/10_write_before_post.png), [11_feed_new_post.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/11_feed_new_post.png) |
+| 새 글 상세·상대 시간 | 같은 두 줄 본문·댓글 0개, 게시 약 85초 뒤 상세를 다시 열어 1분 전 확인. 나머지 시간 경계는 단위 테스트로 확인 | [12_detail_new_post.png](https://github.com/flutter-minifeed/mini-feed/blob/423111170ef2e00d144487b1c59b904a5e257407/screenshots/12_detail_new_post.png) |
 
 이번 검사에서 게시 버튼을 여러 번 누르는 검사는 별도로 반복하지 않았습니다. 이전 검증과 자동 테스트의 결과를 이번 실기기 조작 결과로 바꾸어 적지 않았습니다. 최초 상대 시간 조회는 게시 25초 뒤라 정상적으로 방금 전이었고, 1분을 넘긴 뒤 다시 열어 1분 전을 확인했습니다.
 
