@@ -14,12 +14,6 @@ Mini Feed는 익명으로 글을 쓰고 좋아요와 댓글을 주고받는 Andr
 
 팀 Firestore에는 12월 11일 10:09 KST에 `1790440`의 규칙을 배포했습니다. 배포 전 에뮬레이터 규칙 테스트 182개가 통과했고, 배포 후 서버의 활성 규칙이 해당 커밋과 일치하는 것을 확인했습니다. [#119 배포·검증 기록](https://github.com/flutter-minifeed/mini-feed/issues/119#issuecomment-7608994294)
 
-### 12월 17일 Android 설정 재검증
-
-Flutter 3.47.5 / Dart 3.13.4 환경에서 `.env`가 없는 새 폴더에 Android 설정 파일 `app/android/app/google-services.json`을 넣고 `flutter build apk --debug --no-pub`로 빌드했습니다. Galaxy S25 Ultra(Android 17 / API 37)에 무선 ADB로 업데이트 설치하고 설치된 APK와 빌드 파일의 SHA-256이 일치하는지 확인했습니다.
-
-기존 익명 계정으로 피드에 진입했습니다. 첫 조회와 새로고침에서 팀 Firestore의 게시글 11개가 표시됐고, `mp3-119-1211-01`의 상세에서 댓글 `MP3-119-02`를 확인했습니다. 앱을 종료하고 다시 열어도 서버에서 같은 수의 글을 불러왔습니다. 두 기기의 좋아요·댓글 동기화와 신고 저장 결과는 위의 12월 11일 검증 기록에 해당합니다.
-
 ## 기능과 화면
 
 | 화면 | 할 수 있는 일 |
@@ -33,11 +27,20 @@ Flutter 3.47.5 / Dart 3.13.4 환경에서 `.env`가 없는 새 폴더에 Android
 
 Firebase Authentication으로 기기마다 익명 사용자를 구분하고, Cloud Firestore에 두 기기가 함께 읽는 글과 상호작용을 저장합니다. 앱은 이메일·전화번호를 받지 않습니다. 첫 실행에는 인터넷 연결이 필요하며 이후 앱을 닫았다 다시 열어도 기존 익명 계정과 닉네임을 사용합니다.
 
-Android에서는 Google Services Gradle 플러그인이 `app/android/app/google-services.json`을 읽어 Firebase 기본 앱을 구성합니다. 두 기기에 같은 Android 설정 파일로 빌드한 앱을 설치합니다. 별도의 `.env` 파일이나 로컬 서버는 필요하지 않습니다.
+**빌드 확인에는 Firebase 설정이 필요하지 않습니다.** 익명 로그인과 두 기기의 동기화, 신고 저장을 확인하려면 두 기기에 같은 Firebase 프로젝트의 설정을 전달합니다. 제출물에는 빈 `.env.example`만 포함하며, 앱은 빌드 시 전달받은 값으로 `FirebaseOptions`를 구성합니다.
 
-- **제출 ZIP으로 실행할 때**는 위 경로에 포함된 Android 클라이언트 설정을 그대로 사용합니다. 팀 Firebase에서 익명 인증과 Firestore가 이미 활성화돼 있으므로 아래 실행 절차로 넘어갑니다.
-- **Git에서 내려받았을 때**는 설정 파일이 Git 추적 대상에서 제외돼 있습니다. Firebase 콘솔의 **프로젝트 설정 → 내 앱**에서 패키지 이름이 `com.minifeed`인 Android 앱의 `google-services.json`을 받아 위 경로에 둡니다.
-- **새 Firebase 프로젝트를 사용할 때만** Android 앱을 같은 패키지 이름으로 등록하고 익명 로그인을 켭니다. Firestore 기본 데이터베이스 `(default)`를 만들고 루트의 `firestore.rules`를 게시한 뒤 해당 프로젝트의 Android 설정 파일로 교체합니다.
+1. Firebase 콘솔에서 검증에 사용할 프로젝트를 선택합니다. 새 프로젝트라면 Android 앱을 패키지 이름 `com.minifeed`로 등록합니다.
+2. 새 프로젝트에서는 Authentication의 로그인 방법에서 익명 로그인을 켭니다. Cloud Firestore에 기본 데이터베이스 `(default)`를 만들고 규칙 탭에 ZIP 루트의 `firestore.rules`를 게시합니다.
+3. **프로젝트 설정 → 내 앱 → com.minifeed**에서 Android 설정 파일을 받아 아래 표의 값을 확인합니다. 설정 파일을 앱 폴더에 복사할 필요는 없습니다.
+4. README가 있는 루트의 `.env.example`을 같은 폴더에 `.env`로 복사하고 값을 채웁니다. 기존 설정이 있으면 같은 프로젝트의 값인지 확인합니다. 실제 설정 파일은 제출하거나 Git에 올리지 않습니다.
+
+| 환경 변수 | Android 설정 파일에서 확인할 값 |
+| --- | --- |
+| `FIREBASE_API_KEY` | `com.minifeed` 클라이언트의 `api_key[].current_key` |
+| `FIREBASE_APP_ID` | 같은 클라이언트의 `client_info.mobilesdk_app_id` |
+| `FIREBASE_MESSAGING_SENDER_ID` | `project_info.project_number` |
+| `FIREBASE_PROJECT_ID` | `project_info.project_id` |
+| `FIREBASE_STORAGE_BUCKET` | `project_info.storage_bucket` (선택) |
 
 ## 실행 절차
 
@@ -50,12 +53,17 @@ cd app
 flutter pub get --enforce-lockfile
 ```
 
-**디버그 APK 빌드와 실행** — 위 명령에 이어 `app/`에서 실행합니다. APK만 만들려면 첫 번째 명령까지 실행합니다.
+**빌드만 확인할 때**는 위 명령에 이어 `app/`에서 다음 명령을 실행합니다. 이 APK는 Firebase 설정이 없어 실행 시 ‘앱을 시작할 수 없어요’ 안내가 표시됩니다.
 
 ```bash
 flutter build apk --debug --no-pub
+```
+
+**실제 기능을 확인할 때**는 위의 백엔드 설정을 마친 뒤 `app/`에서 다음 명령을 실행합니다. 설정은 빌드 시 적용되므로 `.env` 값을 바꿨다면 앱을 종료한 뒤 다시 실행합니다.
+
+```bash
 flutter devices
-flutter run -d <기기_ID>
+flutter run -d <기기_ID> --dart-define-from-file=../.env
 ```
 
 `<기기_ID>`에는 `flutter devices`에 표시된 값을 넣습니다. 다른 터미널도 같은 `app/` 폴더에서 열고 두 번째 기기의 ID로 마지막 명령을 실행합니다. 두 기기 모두 별도의 로그인 입력 없이 피드가 열리면 준비가 끝납니다. 12월 11일 두 기기 검증에는 Galaxy S25 Ultra(Android 17 / API 37)와 Pixel 9 에뮬레이터(Android 16 / API 36)를 사용했습니다.
@@ -84,8 +92,8 @@ flutter run -d <기기_ID>
 
 ### 가이드라인 일치
 
-- 조작: `GUIDELINES.md`의 금지 콘텐츠·신고 처리·상호작용 데이터 노출 범위를 읽습니다. 제출 ZIP에 Android 클라이언트 설정만 포함되고 실제 `.env`, 서비스 계정 키, 서명 키가 빠져 있는지 확인합니다.
-- 기대 결과: 가이드라인의 금지 콘텐츠가 앱의 신고 사유와 대응합니다. 신고는 저장 후 접수되며, 앱에서는 다른 사람의 좋아요 목록이나 신고자의 신원·사유를 볼 수 없습니다. ZIP에는 관리자 인증 정보와 서명 키가 없습니다.
+- 조작: `GUIDELINES.md`의 금지 콘텐츠·신고 처리·상호작용 데이터 노출 범위를 읽습니다. 제출 ZIP에 빈 `.env.example`이 있고 실제 `.env`, `google-services.json`, 서비스 계정 키와 서명 키가 빠져 있는지 확인합니다.
+- 기대 결과: 가이드라인의 금지 콘텐츠가 앱의 신고 사유와 대응합니다. 신고는 저장 후 접수되며, 앱에서는 다른 사람의 좋아요 목록이나 신고자의 신원·사유를 볼 수 없습니다. ZIP에는 실제 API 키, 관리자 인증 정보와 서명 키가 없습니다.
 - 스크린샷: 05_report_reason.png, 06_report_received.png, 07_report_firestore.png
 
 ### 앱 입력과 캡처의 개인정보
@@ -152,7 +160,7 @@ MiniFeed-MP3.zip
 │   ├── pubspec.yaml          # 의존성과 앱에 포함할 리소스 선언
 │   ├── pubspec.lock          # 검증한 의존성 버전
 │   ├── lib/                  # 앱 코드
-│   ├── android/              # Android 빌드 설정과 app/google-services.json
+│   ├── android/              # Android 빌드 설정
 │   ├── assets/               # 앱 실행에 필요한 글꼴·모델 등
 │   └── …                     # 그 밖의 버전 관리 대상 앱 소스와 테스트
 └── screenshots/
@@ -165,4 +173,4 @@ MiniFeed-MP3.zip
     └── 07_report_firestore.png
 ```
 
-과제의 필수 항목은 `app/`, `README.md`, `GUIDELINES.md`, `screenshots/`입니다. Android 앱 설정 파일 `app/android/app/google-services.json`, 빈 `.env.example`과 `firestore.rules`도 포함합니다. 실제 `.env`, 서비스 계정 키, 서명 키와 설치·빌드 산출물(`node_modules/`, `build/`, `.gradle/`, `.dart_tool/`, `Pods/`, `DerivedData/`)은 제외합니다. 실행에 필요한 리소스는 `app/assets/`에 두고, Base64로 변환한 대용량 파일은 넣지 않습니다. 선택 제출물인 `prompts_log.md`는 이번 ZIP에서 제외하며, 팀 내부 기록인 `docs/`와 `ai_logs/`도 제출하지 않습니다.
+과제의 필수 항목은 `app/`, `README.md`, `GUIDELINES.md`, `screenshots/`입니다. 빈 `.env.example`과 `firestore.rules`도 포함합니다. 실제 `.env`, `google-services.json`, 서비스 계정 키, 서명 키와 설치·빌드 산출물(`node_modules/`, `build/`, `.gradle/`, `.dart_tool/`, `Pods/`, `DerivedData/`)은 제외합니다. 실행에 필요한 리소스는 `app/assets/`에 두고, Base64로 변환한 대용량 파일은 넣지 않습니다. 선택 제출물인 `prompts_log.md`는 이번 ZIP에서 제외하며, 팀 내부 기록인 `docs/`와 `ai_logs/`도 제출하지 않습니다.

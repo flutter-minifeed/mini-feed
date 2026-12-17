@@ -11,16 +11,22 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  test('환경 설정이 없으면 Firebase 초기화에 Android 기본 설정을 사용한다', () {
+  test('설정이 없으면 실행에 필요한 옵션을 안내한다', () {
     expect(
-      firebaseOptionsFromEnvironment(
+      () => firebaseOptionsFromEnvironment(
         apiKey: '',
         appId: '',
         senderId: '',
         projectId: '',
         storageBucket: '',
       ),
-      isNull,
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          '설정 안내',
+          contains('--dart-define-from-file=../.env'),
+        ),
+      ),
     );
   });
 
@@ -42,7 +48,7 @@ void main() {
     );
   });
 
-  test('기존 방식으로 전달한 설정은 그대로 사용한다', () {
+  test('필수 설정이 있으면 Storage 버킷 없이 초기화 옵션을 구성한다', () {
     final options = firebaseOptionsFromEnvironment(
       apiKey: 'test-key',
       appId: 'test-app',
@@ -50,11 +56,11 @@ void main() {
       projectId: 'demo-project',
       storageBucket: '',
     );
-    expect(options?.apiKey, 'test-key');
-    expect(options?.appId, 'test-app');
-    expect(options?.messagingSenderId, '123');
-    expect(options?.projectId, 'demo-project');
-    expect(options?.storageBucket, isNull);
+    expect(options.apiKey, 'test-key');
+    expect(options.appId, 'test-app');
+    expect(options.messagingSenderId, '123');
+    expect(options.projectId, 'demo-project');
+    expect(options.storageBucket, isNull);
   });
 
   test('미설정 플랫폼에서 Android 설정을 사용하지 않는다', () {
