@@ -14,6 +14,12 @@ Mini Feed는 익명으로 글을 쓰고 좋아요와 댓글을 주고받는 Andr
 
 팀 Firestore에는 12월 11일 10:09 KST에 `1790440`의 규칙을 배포했습니다. 배포 전 에뮬레이터 규칙 테스트 182개가 통과했고, 배포 후 서버의 활성 규칙이 해당 커밋과 일치하는 것을 확인했습니다. [#119 배포·검증 기록](https://github.com/flutter-minifeed/mini-feed/issues/119#issuecomment-7608994294)
 
+### 12월 17일 Android 설정 재검증
+
+Flutter 3.47.5 / Dart 3.13.4 환경에서 `.env`가 없는 새 폴더에 Android 설정 파일 `app/android/app/google-services.json`을 넣고 `flutter build apk --debug --no-pub`로 빌드했습니다. Galaxy S25 Ultra(Android 17 / API 37)에 무선 ADB로 업데이트 설치하고 설치된 APK와 빌드 파일의 SHA-256이 일치하는지 확인했습니다.
+
+기존 익명 계정으로 피드에 진입했습니다. 첫 조회와 새로고침에서 팀 Firestore의 게시글 11개가 표시됐고, `mp3-119-1211-01`의 상세에서 댓글 `MP3-119-02`를 확인했습니다. 앱을 종료하고 다시 열어도 서버에서 같은 수의 글을 불러왔습니다. 두 기기의 좋아요·댓글 동기화와 신고 저장 결과는 위의 12월 11일 검증 기록에 해당합니다.
+
 ## 기능과 화면
 
 | 화면 | 할 수 있는 일 |
@@ -27,17 +33,11 @@ Mini Feed는 익명으로 글을 쓰고 좋아요와 댓글을 주고받는 Andr
 
 Firebase Authentication으로 기기마다 익명 사용자를 구분하고, Cloud Firestore에 두 기기가 함께 읽는 글과 상호작용을 저장합니다. 앱은 이메일·전화번호를 받지 않습니다. 첫 실행에는 인터넷 연결이 필요하며 이후 앱을 닫았다 다시 열어도 기존 익명 계정과 닉네임을 사용합니다.
 
-1. Firebase 콘솔의 **프로젝트 설정 → 내 앱**에서 패키지 이름이 `com.minifeed`인 Android 앱을 선택합니다. 두 기기 모두 이 프로젝트의 설정을 사용합니다.
-2. 해당 앱의 `google-services.json`을 내려받아 `app/android/app/google-services.json`에 둡니다. 루트의 `.env.example`을 `.env`로 복사한 뒤 아래 값을 채웁니다.
-3. 새 프로젝트라면 **Authentication → 로그인 방법**에서 익명을 켜고 **Firestore Database**에 기본 데이터베이스 `(default)`를 만듭니다. 규칙 탭에 저장소 루트의 `firestore.rules` 전체를 게시합니다. 준비한 앱에서 첫 글을 직접 쓸 수 있습니다.
+Android에서는 Google Services Gradle 플러그인이 `app/android/app/google-services.json`을 읽어 Firebase 기본 앱을 구성합니다. 두 기기에 같은 Android 설정 파일로 빌드한 앱을 설치합니다. 별도의 `.env` 파일이나 로컬 서버는 필요하지 않습니다.
 
-| 환경 변수 | Android JSON의 값 |
-| --- | --- |
-| `FIREBASE_API_KEY` | `com.minifeed` 클라이언트의 `api_key[].current_key` |
-| `FIREBASE_APP_ID` | 같은 클라이언트의 `client_info.mobilesdk_app_id` |
-| `FIREBASE_MESSAGING_SENDER_ID` | `project_info.project_number` |
-| `FIREBASE_PROJECT_ID` | `project_info.project_id` |
-| `FIREBASE_STORAGE_BUCKET` | `project_info.storage_bucket` (없으면 빈 값) |
+- **제출 ZIP으로 실행할 때**는 위 경로에 포함된 Android 클라이언트 설정을 그대로 사용합니다. 팀 Firebase에서 익명 인증과 Firestore가 이미 활성화돼 있으므로 아래 실행 절차로 넘어갑니다.
+- **Git에서 내려받았을 때**는 설정 파일이 Git 추적 대상에서 제외돼 있습니다. Firebase 콘솔의 **프로젝트 설정 → 내 앱**에서 패키지 이름이 `com.minifeed`인 Android 앱의 `google-services.json`을 받아 위 경로에 둡니다.
+- **새 Firebase 프로젝트를 사용할 때만** Android 앱을 같은 패키지 이름으로 등록하고 익명 로그인을 켭니다. Firestore 기본 데이터베이스 `(default)`를 만들고 루트의 `firestore.rules`를 게시한 뒤 해당 프로젝트의 Android 설정 파일로 교체합니다.
 
 ## 실행 절차
 
@@ -48,47 +48,53 @@ flutter --version
 flutter doctor
 cd app
 flutter pub get --enforce-lockfile
-flutter devices
-flutter run -d <기기_ID> --dart-define-from-file=../.env
 ```
 
-`<기기_ID>`에는 `flutter devices`에 표시된 값을 넣습니다. 다른 터미널도 같은 `app/` 폴더에서 열고 두 번째 기기의 ID로 마지막 명령을 실행합니다. 두 기기 모두 별도의 로그인 입력 없이 피드가 열리면 준비가 끝납니다. 이번 검증에는 Galaxy S25 Ultra(Android 17 / API 37)와 Pixel 9 에뮬레이터(Android 16 / API 36)를 사용했습니다.
+**디버그 APK 빌드와 실행** — 위 명령에 이어 `app/`에서 실행합니다. APK만 만들려면 첫 번째 명령까지 실행합니다.
+
+```bash
+flutter build apk --debug --no-pub
+flutter devices
+flutter run -d <기기_ID>
+```
+
+`<기기_ID>`에는 `flutter devices`에 표시된 값을 넣습니다. 다른 터미널도 같은 `app/` 폴더에서 열고 두 번째 기기의 ID로 마지막 명령을 실행합니다. 두 기기 모두 별도의 로그인 입력 없이 피드가 열리면 준비가 끝납니다. 12월 11일 두 기기 검증에는 Galaxy S25 Ultra(Android 17 / API 37)와 Pixel 9 에뮬레이터(Android 16 / API 36)를 사용했습니다.
 
 ## 확인 방법
 
 **A는 글 작성자, B는 다른 익명 사용자**입니다. A에서 구분하기 쉬운 시험 글 하나를 새로 올립니다. B에서 피드를 아래로 당기고 ‘새 글’을 눌러 같은 본문을 엽니다. 아래 절차는 그 글의 좋아요와 댓글이 각각 0개인 상태에서 시작합니다. 서버 기록은 권한이 있는 담당자가 Firebase 콘솔의 **Firestore Database → 데이터 → posts → 해당 글 문서**에서 확인합니다.
 
-### 1. 좋아요 토글과 중복 방지
+### 좋아요 동기화·중복 방지
 
-- 조작: 좋아요가 0개인 A의 시험 글에서 A가 하트를 한 번 누릅니다. B에서 피드를 새로고침한 뒤 같은 상세를 다시 엽니다. 토글을 더 확인하려면 A에서 하트를 한 번 더 눌러 취소하고 B에서도 갱신합니다.
-- 기대 결과: 처음에는 두 기기 모두 좋아요 1개가 표시되고 A의 하트만 채워집니다. 취소하면 양쪽 모두 0개가 됩니다. 처리 중 연타해도 같은 사용자의 좋아요 문서는 최대 한 건입니다.
+- 조작: 좋아요가 0개인 시험 글에서 A가 하트를 켜고, 끄고, 다시 켭니다. 각 단계에서 저장이 끝나면 B가 피드를 새로고침하고 같은 글의 상세를 다시 엽니다. B는 하트를 누르지 않습니다.
+- 기대 결과: 두 기기의 좋아요 수가 모두 `0 → 1 → 0 → 1`로 바뀝니다. 마지막에는 A의 하트만 채워지고 해당 글의 `likes`에 A의 문서가 한 건만 남습니다.
 - 스크린샷: 01_like_A.png, 02_like_B.png
 
-### 2. 댓글 작성과 목록 동기화
+### 댓글 작성·목록
 
 - 조작: 댓글이 0개인 같은 글에서 B가 `MP3-119-02`를 한 번 보냅니다. A에서 피드를 새로고침하고 같은 상세를 다시 엽니다.
 - 기대 결과: B의 입력칸이 비고 댓글 한 행이 추가됩니다. A와 B에서 댓글 본문·익명 닉네임·개수가 같고, 서버의 `commentCount`와 댓글 문서 수도 1입니다. 공백만 입력하거나 200자를 초과하면 전송 버튼이 비활성화됩니다.
 - 스크린샷: 03_comment_B.png, 04_comment_A.png
 
-### 3. 신고 사유 선택과 서버 저장
+### 신고 사유 서버 기록
 
 - 조작: 온라인 상태에서 B가 아직 신고하지 않은 A의 글을 엽니다. **더보기 → 이 글 신고하기 → 스팸 · 도배 → 신고하기**를 누르고 콘솔에서 같은 글의 `reports`를 엽니다.
 - 기대 결과: 사유를 고르기 전에는 버튼이 비활성화됩니다. 저장되면 ‘신고가 접수됐어요’가 뜨고 서버에 `reason = "spam"`, `detail = null`인 문서가 한 건 생깁니다. 같은 계정이 사유를 바꿔 다시 신고하면 기존 문서가 갱신됩니다.
 - 스크린샷: 05_report_reason.png, 06_report_received.png, 07_report_firestore.png
 
-### 4. 가이드라인과 민감정보
+### 가이드라인 일치
 
-- 조작: `GUIDELINES.md`의 금지 콘텐츠·신고 처리·상호작용 데이터 노출 범위를 읽습니다. 제출 ZIP 목록에서 실제 Firebase 설정과 서명 파일이 들어 있는지 확인합니다.
-- 기대 결과: 금지 콘텐츠가 신고 사유와 대응하고, 신고 접수 후 처리와 데이터 공개 범위의 이유가 설명돼 있습니다. ZIP에는 빈 설정 예시만 들어 있습니다.
-- 스크린샷:
+- 조작: `GUIDELINES.md`의 금지 콘텐츠·신고 처리·상호작용 데이터 노출 범위를 읽습니다. 제출 ZIP에 Android 클라이언트 설정만 포함되고 실제 `.env`, 서비스 계정 키, 서명 키가 빠져 있는지 확인합니다.
+- 기대 결과: 가이드라인의 금지 콘텐츠가 앱의 신고 사유와 대응합니다. 신고는 저장 후 접수되며, 앱에서는 다른 사람의 좋아요 목록이나 신고자의 신원·사유를 볼 수 없습니다. ZIP에는 관리자 인증 정보와 서명 키가 없습니다.
+- 스크린샷: 05_report_reason.png, 06_report_received.png, 07_report_firestore.png
 
-### 5. 앱 입력과 캡처의 개인정보
+### 앱 입력과 캡처의 개인정보
 
 - 조작: 앱에 입력한 시험 문구와 제출 캡처를 원본 크기로 읽습니다. 기기 알림, 콘솔의 계정 표시와 신고자 식별자도 확인합니다.
-- 기대 결과: 앱 화면에는 익명 닉네임과 시험 문구가 보입니다. 콘솔 화면은 신고자 UID를 가린 상태에서도 `reports`와 신고 사유를 읽을 수 있습니다.
+- 기대 결과: 앱 입력과 캡처에 실명·연락처·계정 이메일 등 실제 개인정보가 없고 익명 닉네임과 시험 문구만 보입니다. 콘솔 화면은 신고자 UID를 가린 상태에서도 `reports`와 신고 사유를 읽을 수 있습니다.
 - 스크린샷: 04_comment_A.png, 07_report_firestore.png
 
-### 6. README로 실행하고 확인하기
+### README 실행 절차·확인 방법
 
 - 조작: Flutter 3.47.5 / Dart 3.13.4 환경에서 위의 **실행 절차**를 따릅니다. 같은 Firebase 프로젝트에 연결한 Android 기기 두 대에서 서로 다른 익명 계정으로 피드를 열고 좋아요·댓글·신고를 차례로 확인합니다.
 - 기대 결과: 양쪽에서 피드가 열리고, 각 조작의 기대값을 실제 화면과 서버 기록에 대조할 수 있습니다.
@@ -146,7 +152,7 @@ MiniFeed-MP3.zip
 │   ├── pubspec.yaml          # 의존성과 앱에 포함할 리소스 선언
 │   ├── pubspec.lock          # 검증한 의존성 버전
 │   ├── lib/                  # 앱 코드
-│   ├── android/              # Android 빌드 설정
+│   ├── android/              # Android 빌드 설정과 app/google-services.json
 │   ├── assets/               # 앱 실행에 필요한 글꼴·모델 등
 │   └── …                     # 그 밖의 버전 관리 대상 앱 소스와 테스트
 └── screenshots/
@@ -159,4 +165,4 @@ MiniFeed-MP3.zip
     └── 07_report_firestore.png
 ```
 
-과제의 필수 항목은 `app/`, `README.md`, `GUIDELINES.md`, `screenshots/`입니다. 팀은 Firebase 재현에 필요한 빈 `.env.example`과 `firestore.rules`도 포함합니다. 실제 값이 든 `.env`, `google-services.json`, 서명 키와 설치·빌드 산출물(`node_modules/`, `build/`, `.gradle/`, `.dart_tool/`, `Pods/`, `DerivedData/`)은 제외합니다. 실행에 필요한 리소스는 `app/assets/`에 두고, Base64로 변환한 대용량 파일은 넣지 않습니다. 선택 제출물인 `prompts_log.md`는 이번 ZIP에서 제외하며, 팀 내부 기록인 `docs/`와 `ai_logs/`도 제출하지 않습니다.
+과제의 필수 항목은 `app/`, `README.md`, `GUIDELINES.md`, `screenshots/`입니다. Android 앱 설정 파일 `app/android/app/google-services.json`, 빈 `.env.example`과 `firestore.rules`도 포함합니다. 실제 `.env`, 서비스 계정 키, 서명 키와 설치·빌드 산출물(`node_modules/`, `build/`, `.gradle/`, `.dart_tool/`, `Pods/`, `DerivedData/`)은 제외합니다. 실행에 필요한 리소스는 `app/assets/`에 두고, Base64로 변환한 대용량 파일은 넣지 않습니다. 선택 제출물인 `prompts_log.md`는 이번 ZIP에서 제외하며, 팀 내부 기록인 `docs/`와 `ai_logs/`도 제출하지 않습니다.
