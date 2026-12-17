@@ -21,7 +21,9 @@ void main() {
 
   test('다른 사용자가 삭제한 글에 대한 신고는 삭제된 글로 처리한다', () async {
     // given
+    // 열린 연결이 다음 테스트의 재접속을 막지 않도록 생성 직후 정리를 등록한다.
     final writer = await openFirestoreEmulatorClient('issue101-writer');
+    addTearDown(writer.firestore.terminate);
     final author = await signInToFirestoreEmulator(
       writer.auth,
       writer.firestore,
@@ -32,6 +34,7 @@ void main() {
     );
     final post = await posts.addPost('삭제된 글 신고 검증');
     final reader = await openFirestoreEmulatorClient('issue101-reader');
+    addTearDown(reader.firestore.terminate);
     await signInToFirestoreEmulator(reader.auth, reader.firestore);
     final reports = FirestoreReportRepository(
       firestore: reader.firestore,
@@ -53,6 +56,7 @@ void main() {
   test('존재하는 본인 글의 신고 거부는 삭제된 글로 처리하지 않는다', () async {
     // given
     final client = await openFirestoreEmulatorClient('issue101-own-post');
+    addTearDown(client.firestore.terminate);
     final author = await signInToFirestoreEmulator(
       client.auth,
       client.firestore,
@@ -83,6 +87,7 @@ void main() {
   test('최초 신고를 저장하고 재신고로 같은 문서 한 건을 갱신한다', () async {
     // given
     final client = await openFirestoreEmulatorClient('issue22-reporter');
+    addTearDown(client.firestore.terminate);
     final reporter = await signInToFirestoreEmulator(
       client.auth,
       client.firestore,
@@ -136,6 +141,7 @@ void main() {
     const post = 'fixture-44';
     const reportsPath = 'posts/$post/reports';
     final client = await openFirestoreEmulatorClient('issue22-late-reporter');
+    addTearDown(client.firestore.terminate);
     final reporter = await signInToFirestoreEmulator(
       client.auth,
       client.firestore,
